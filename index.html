@@ -1240,10 +1240,16 @@ function makeGround(cfg) {
     transparent: true, opacity: 0.9,
     alphaMap: makeCoverTexture(),
     depthWrite: false,
+    // 지면과 사실상 같은 평면이라, 카메라가 멀어지면 깊이값이 뭉개져 둘이 서로 깜빡인다
+    // (z-fighting = "바닥이 깨지는" 증상). 높이차만으로는 못 막으므로 폴리곤 오프셋으로
+    // 이 오버레이를 언제나 지면보다 앞에 못박는다.
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
   });
   // 격자는 맵 원의 바운딩 정사각형을 덮으므로 평면 크기도 지름에 맞춘다
   groundLitMesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.radius * 2, cfg.radius * 2), groundLitMat);
   groundLitMesh.rotation.x = -Math.PI / 2;
+  // 높이는 0.02 그대로 — 더 올리면 지면 장식(빛 테두리 0.03·돌길 0.035)보다 위로 올라와
+  // 그것들을 덮어버린다. 깊이 싸움은 위 polygonOffset 이 담당한다.
   groundLitMesh.position.y = 0.02;
   addMapObject(groundLitMesh);
 }
@@ -3361,11 +3367,25 @@ function applyVisuals(p, coverage) {
 
   // 카메라 — 빛을 따라다닌다. 맵이 커져 전체를 담을 수 없으므로
   // 프레이밍 기준을 "맵 크기"에서 "조명 반경"으로 바꿨다.
-  const dist = Math.max(38, litR * 2.3 + lightY * 0.5);
-  const hgt = Math.max(24, litR * 1.35 + lightY * 0.6);
+  // 다만 반경·높이가 맵보다 커지면(고레벨) 더 물러나도 보이는 건 어둠뿐인데,
+  // 카메라만 far 평면(그리고 깊이 정밀도) 밖으로 밀려나 지면이 잘리고 깨진다 — 맵 크기에서 멈춘다.
+  const frameR = Math.min(litR, cfg.radius * 1.1);
+  const frameY = Math.min(lightY, cfg.radius * 0.6);
+  const dist = Math.max(38, frameR * 2.3 + frameY * 0.5);
+  const hgt = Math.max(24, frameR * 1.35 + frameY * 0.6);
   camTarget.set(lightXZ.x, hgt, lightXZ.z + dist);
   if (camReady) camera.position.lerp(camTarget, 0.09);
   else { camera.position.copy(camTarget); camReady = true; }
+
+  // 깊이 버퍼는 near 에 비례해 정밀도가 결정된다. near 를 0.1 로 고정한 채 카메라가
+  // 수백 m 밖으로 가면 지면과 오버레이를 구분하지 못해 깜빡인다 — 거리에 맞춰 함께 키운다.
+  // far 는 지면 원 전체가 항상 안에 들어오도록 넉넉히 잡는다(잘리면 바닥이 사라진다).
+  const viewDist = Math.hypot(hgt, dist);
+  const near = Math.max(0.5, viewDist * 0.02);
+  const far = viewDist * 2 + cfg.radius * 6 + 400;
+  if (Math.abs(camera.near - near) > 0.02 || Math.abs(camera.far - far) > 2) {
+    camera.near = near; camera.far = far; camera.updateProjectionMatrix();
+  }
   lookTarget.set(lightXZ.x, 2 + lightY * 0.18 + p * 1.2, lightXZ.z);
   camera.lookAt(lookTarget);
 }
