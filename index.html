@@ -1,0 +1,2930 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>사라진 태양(빛)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: "Malgun Gothic", "Segoe UI", sans-serif; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  #ui { position: fixed; inset: 0; pointer-events: none; color: #f2ead8; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: absolute; top: 16px; left: 16px;
+    background: rgba(10, 12, 20, 0.55);
+    border: 1px solid rgba(255, 220, 150, 0.22);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px; line-height: 1.7;
+    backdrop-filter: blur(4px);
+    min-width: 220px;
+  }
+  #hud .label { color: #b9a97f; margin-right: 6px; }
+  #hud .val { font-weight: bold; color: #ffe9b8; }
+  #hud .mapName { font-size: 14px; color: #ffe0a0; font-weight: bold; margin-bottom: 6px; }
+
+  .bar {
+    position: relative; height: 7px; border-radius: 4px;
+    background: rgba(255,255,255,0.10); overflow: hidden; margin: 4px 0 2px;
+  }
+  .bar > i { position: absolute; inset: 0 auto 0 0; width: 0%; display: block; border-radius: 4px; }
+  #timerFill { background: linear-gradient(90deg, #ffca6b, #ff8f5a); }
+  #coverFill { background: linear-gradient(90deg, #8be0ff, #b39bff); }
+  .barLabel { display: flex; justify-content: space-between; font-size: 11px; color: #a89b7a; }
+
+  /* ---------- 재화 팝업 ---------- */
+  .gainPop {
+    position: absolute; transform: translate(-50%, -50%);
+    font-size: 15px; font-weight: bold; color: #ffe9a8;
+    text-shadow: 0 0 10px rgba(255,200,110,0.9), 0 1px 2px rgba(0,0,0,0.8);
+    pointer-events: none; will-change: transform, opacity;
+  }
+
+  /* ---------- 패널 ---------- */
+  .panel {
+    position: absolute; left: 50%; bottom: 6%;
+    transform: translateX(-50%);
+    pointer-events: auto;
+    background: rgba(8, 10, 18, 0.78);
+    border: 1px solid rgba(255, 220, 150, 0.28);
+    border-radius: 14px;
+    padding: 20px 26px;
+    text-align: center;
+    width: min(460px, 92vw);
+    max-height: 88vh; overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+    backdrop-filter: blur(6px);
+  }
+  .panel h2 { font-size: 18px; margin-bottom: 8px; color: #ffe9b8; }
+  .panel p { font-size: 12.5px; color: #d3c8ac; margin-bottom: 4px; line-height: 1.6; }
+
+  button {
+    font-family: inherit; cursor: pointer;
+    border: 1px solid rgba(255, 220, 150, 0.42);
+    background: linear-gradient(180deg, #4a3a20, #2a2010);
+    color: #ffe9b8; border-radius: 8px;
+    padding: 10px 22px; font-size: 14px; margin-top: 10px;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  button:hover:not(:disabled) { background: linear-gradient(180deg, #5c4828, #362614); }
+  button:active:not(:disabled) { transform: scale(0.96); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* ---------- 맵 선택기 ---------- */
+  #mapPicker {
+    margin: 6px 0 14px; padding: 12px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 10px;
+  }
+  #mapPickerTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #mapPickerTop button { margin-top: 0; padding: 6px 12px; font-size: 15px; line-height: 1; }
+  #mapInfo { flex: 1; }
+  #mapTitle { font-size: 15px; font-weight: bold; color: #ffe0a0; }
+  #mapTitle.locked { color: #8d8674; }
+  #mapDesc { font-size: 11px; color: #a79c82; margin-top: 2px; }
+  #mapProgWrap { margin-top: 8px; }
+  #mapProgFill { background: linear-gradient(90deg, #7fe0b0, #4fb6ff); }
+  #mapProgText { font-size: 11px; color: #b0a685; margin-top: 3px; }
+  .clearedTag { color: #8ef0b8; font-size: 11px; font-weight: bold; }
+  .lockTag { color: #b98b6b; font-size: 11px; font-weight: bold; }
+
+  /* ---------- 상점 ---------- */
+  #shopRows { margin: 12px 0 6px; display: flex; flex-direction: column; gap: 7px; }
+  .shopRow {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; font-size: 12.5px; padding: 7px 10px;
+    background: rgba(255,255,255,0.04); border-radius: 8px;
+  }
+  .shopRow .name { min-width: 62px; text-align: left; color: #f0e6c8; font-weight: bold; }
+  .shopRow .stat { flex: 1; text-align: left; color: #94b8a0; font-size: 11px; }
+  .shopRow .lvl { color: #c9bb92; min-width: 40px; font-size: 11px; }
+  .shopRow button { margin-top: 0; padding: 6px 12px; font-size: 11.5px; min-width: 74px; }
+
+  #formulaBox {
+    margin-top: 8px; padding: 9px 11px; text-align: left;
+    background: rgba(80,130,180,0.10);
+    border: 1px solid rgba(140,190,255,0.18);
+    border-radius: 8px;
+    font-size: 11px; color: #a8c4dd; line-height: 1.65;
+  }
+  #formulaBox b { color: #d6e8ff; }
+
+  /* ---------- 토스트 ---------- */
+  /* ---------- 미니맵 · 버프 · 이동 안내 ---------- */
+  #minimap {
+    display: block; margin: 9px 0 4px;
+    width: 150px; height: 150px;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 8px; background: rgba(0,0,0,0.35);
+  }
+  /* 미니맵 아래 범례 — 어떤 버프가 무슨 효과인지 항상 보이게 */
+  #buffLegend { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+  .legendRow { display: flex; align-items: center; gap: 5px; font-size: 10px; color: #9c927c; }
+  .legendRow b { font-size: 12px; width: 14px; text-align: center; }
+  .legendRow .lgName { color: #cabfa2; font-weight: bold; min-width: 26px; }
+
+  /* 적용 중인 버프 — 화면 중앙 상단에 크게, 남은 시간 게이지와 함께 */
+  #buffTimers {
+    position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; align-items: flex-start;
+  }
+  .buffTimer {
+    min-width: 104px;
+    background: rgba(8, 10, 18, 0.78);
+    border: 1px solid currentColor;
+    border-radius: 10px; padding: 7px 11px 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.55);
+    animation: buffIn 0.22s ease both;
+  }
+  .buffTimer .bt1 { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; }
+  .buffTimer .btIcon { font-size: 15px; }
+  .buffTimer .btSec { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .buffTimer .btEff { font-size: 10px; color: #cfd6e2; margin-top: 2px; opacity: 0.85; }
+  .buffTimer .btBar {
+    height: 4px; margin-top: 5px; border-radius: 3px;
+    background: rgba(255,255,255,0.15); overflow: hidden;
+  }
+  .buffTimer .btBar > i { display: block; height: 100%; background: currentColor; border-radius: 3px; }
+  @keyframes buffIn { from { opacity: 0; transform: translateY(-8px) scale(0.94); } to { opacity: 1; transform: none; } }
+  #moveHint { font-size: 10.5px; color: #8d8674; margin-top: 5px; }
+
+  /* ---------- 개발자 패널 ---------- */
+  #devBtn {
+    position: absolute; top: 16px; right: 176px;
+    pointer-events: auto; margin-top: 0;
+    padding: 8px 10px; font-size: 12px; line-height: 1;
+    background: rgba(10, 12, 20, 0.55);
+    border: 1px solid rgba(150, 200, 255, 0.25);
+    color: #a8c8e8;
+    backdrop-filter: blur(4px);
+  }
+  #devPanel {
+    position: absolute; top: 58px; right: 16px;
+    pointer-events: auto;
+    width: min(260px, 88vw);
+    background: rgba(6, 10, 20, 0.92);
+    border: 1px solid rgba(150, 200, 255, 0.32);
+    border-radius: 10px; padding: 12px 14px;
+    font-size: 11.5px; color: #b9d4ee;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+  }
+  #devPanel h3 { font-size: 12px; color: #cfe4ff; margin-bottom: 8px; }
+  #devPanel button {
+    display: block; width: 100%; margin-top: 6px;
+    padding: 7px 10px; font-size: 11.5px;
+    background: linear-gradient(180deg, #1e3550, #14202f);
+    border-color: rgba(150, 200, 255, 0.3); color: #cfe4ff;
+  }
+  #devPanel .devNote { margin-top: 9px; color: #7f93a8; line-height: 1.5; }
+  #devPanel .danger { border-color: rgba(255,140,140,0.4); color: #ffcdcd;
+    background: linear-gradient(180deg, #4a2020, #2c1414); }
+
+  /* ---------- 우측 상단 버튼 줄 ---------- */
+  #muteBtn, #setBtn, #pauseBtn {
+    position: absolute; top: 16px;
+    pointer-events: auto; margin-top: 0;
+    padding: 8px 12px; font-size: 16px; line-height: 1;
+    background: rgba(10, 12, 20, 0.55);
+    border: 1px solid rgba(255, 220, 150, 0.22);
+    backdrop-filter: blur(4px);
+  }
+  #muteBtn { right: 16px; }
+  #setBtn  { right: 72px; }
+  #pauseBtn { right: 122px; }
+  #muteBtn.off { opacity: 0.45; }
+
+  /* ---------- 설정 패널 ---------- */
+  #setPanel {
+    position: absolute; top: 58px; right: 16px;
+    pointer-events: auto; width: min(250px, 88vw);
+    background: rgba(8, 10, 18, 0.92);
+    border: 1px solid rgba(255, 220, 150, 0.3);
+    border-radius: 10px; padding: 13px 15px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+  }
+  #setPanel h3 { font-size: 13px; color: #ffe9b8; margin-bottom: 10px; }
+  .volRow { display: flex; align-items: center; gap: 9px; font-size: 12px; margin-bottom: 9px; color: #d8cdb2; }
+  .volRow > span { min-width: 44px; }
+  .volRow > b { min-width: 38px; text-align: right; color: #ffe9b8; font-variant-numeric: tabular-nums; }
+  .volRow input[type="range"] {
+    flex: 1; height: 4px; -webkit-appearance: none; appearance: none;
+    background: rgba(255,255,255,0.16); border-radius: 3px; outline: none; cursor: pointer;
+  }
+  .volRow input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 13px; height: 13px; border-radius: 50%;
+    background: #ffdd9a; border: none; cursor: pointer;
+  }
+  .volRow input[type="range"]::-moz-range-thumb {
+    width: 13px; height: 13px; border-radius: 50%; background: #ffdd9a; border: none; cursor: pointer;
+  }
+  #setPanel .setNote { font-size: 10.5px; color: #8d8674; margin-top: 4px; }
+
+  /* ---------- 일시정지 ---------- */
+  #pausePanel { bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+  #pausePanel button { display: block; width: 100%; }
+
+  #toastWrap {
+    position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; gap: 8px; align-items: center;
+  }
+  .toast {
+    background: linear-gradient(180deg, rgba(40,60,50,0.95), rgba(20,34,28,0.95));
+    border: 1px solid rgba(140,255,200,0.45);
+    color: #d8ffe8; border-radius: 10px;
+    padding: 13px 26px; font-size: 14px; font-weight: bold;
+    text-align: center; white-space: nowrap;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.6), 0 0 24px rgba(120,255,190,0.18);
+    animation: toastIn 0.35s ease both;
+  }
+  .toast small { display: block; font-weight: normal; font-size: 11.5px; color: #a7d8bf; margin-top: 3px; }
+  .toast.out { animation: toastOut 0.5s ease forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-14px) scale(0.94); } to { opacity: 1; transform: none; } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(-10px); } }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="ui">
+  <div id="hud">
+    <div class="mapName" id="hudMapName">잊혀진 마을</div>
+    <div><span class="label">이번 판 획득</span><span class="val" id="roundVal">0</span></div>
+    <div><span class="label">보유 빛(희망)</span><span class="val" id="totalVal">0</span></div>
+
+    <div class="barLabel"><span>지속시간</span><span id="timerText">-</span></div>
+    <div class="bar"><i id="timerFill"></i></div>
+
+    <div class="barLabel"><span>맵 렌더율 (80% 해금)</span><span id="coverText">0%</span></div>
+    <div class="bar"><i id="coverFill"></i></div>
+
+    <canvas id="minimap" width="150" height="150"></canvas>
+    <div id="buffLegend"></div>
+    <div id="moveHint">WASD · 방향키로 빛 이동 &nbsp;|&nbsp; ESC 일시정지</div>
+  </div>
+
+  <div id="buffTimers"></div>
+
+  <button id="muteBtn" title="소리 켜기 / 끄기" aria-label="소리 켜기 / 끄기">🔊</button>
+  <button id="setBtn" title="설정">⚙</button>
+  <button id="pauseBtn" title="일시정지 (ESC)">⏸</button>
+  <button id="devBtn" title="개발자 테스트 패널 (F2)">DEV</button>
+
+  <div id="setPanel" hidden>
+    <h3>설정</h3>
+    <label class="volRow">
+      <span>배경음</span>
+      <input type="range" id="volMusic" min="0" max="100" value="100" />
+      <b id="volMusicVal">100%</b>
+    </label>
+    <label class="volRow">
+      <span>효과음</span>
+      <input type="range" id="volSfx" min="0" max="100" value="100" />
+      <b id="volSfxVal">100%</b>
+    </label>
+    <div class="setNote">ESC — 일시정지 · F2 — 개발자 패널</div>
+  </div>
+
+  <div class="panel" id="pausePanel" hidden>
+    <h2>일시정지</h2>
+    <p>맵 <b id="pauseMap">-</b> · 누적 렌더율 <b id="pauseCover">0%</b></p>
+    <p>이번 판 획득 <b id="pauseEarned">0</b></p>
+    <button id="resumeBtn">계속하기</button>
+    <button id="pauseRestartBtn">이번 판 다시 시작</button>
+    <button id="pauseQuitBtn">판 종료하고 메뉴로</button>
+  </div>
+
+  <div id="devPanel" hidden>
+    <h3>개발자 테스트</h3>
+    <button data-dev="money">빛 +2000</button>
+    <button data-dev="stats">모든 스탯 +3</button>
+    <button data-dev="unlock">모든 맵 해금</button>
+    <button data-dev="paint">이 맵 80% 즉시 렌더</button>
+    <button data-dev="wipeMap">이 맵 렌더만 초기화</button>
+    <button data-dev="reset" class="danger">저장 전체 초기화</button>
+    <div class="devNote">진행은 자동 저장됩니다(localStorage). F2 로 이 패널을 여닫습니다.</div>
+  </div>
+
+  <div id="toastWrap"></div>
+  <div id="popLayer" style="position:absolute; inset:0;"></div>
+
+  <div class="panel" id="introPanel">
+    <h2>사라진 태양(빛)</h2>
+    <p><b>스페이스바</b> 또는 <b>화면 클릭</b>으로 하늘에 빛을 쏘아 올리세요.</p>
+    <p>빛이 떠 있는 동안 <b>WASD · 방향키</b>로 빛을 몰아 어둠을 칠해 나갑니다.</p>
+    <p><b>새로 밝힌 땅</b>이 곧 재화입니다. 한 번 밝힌 곳은 판이 끝나도 남습니다.</p>
+    <p>맵에 흩어진 <b>버프</b>(질주·확산·풍요·연장)를 지나가며 주우세요.</p>
+    <p>맵 <b>렌더율 80%</b>를 달성하면 다음 맵이 열립니다.</p>
+    <button id="launchBtn">빛 쏘아 올리기</button>
+  </div>
+
+  <div class="panel" id="resultPanel" hidden>
+    <h2 id="resultTitle">빛이 스러졌습니다</h2>
+    <p>이번 판 획득: <span id="resultRound">0</span> · 새로 밝힌 칸 <span id="resultNew">0</span></p>
+    <p>맵 누적 렌더율: <span id="resultCover">0%</span></p>
+    <p>보유 총 빛(희망): <b><span id="resultTotal">0</span></b></p>
+
+    <div id="mapPicker">
+      <div id="mapPickerTop">
+        <button id="mapPrev">◀</button>
+        <div id="mapInfo">
+          <div id="mapTitle">잊혀진 마을</div>
+          <div id="mapDesc"></div>
+        </div>
+        <button id="mapNext">▶</button>
+      </div>
+      <div id="mapProgWrap">
+        <div class="bar"><i id="mapProgFill"></i></div>
+        <div id="mapProgText">최고 렌더율 0%</div>
+      </div>
+    </div>
+
+    <div id="shopRows"></div>
+
+    <div id="formulaBox">
+      <b>지면 조명 반경</b> R = (2.6 + 크기×2.4) × (1 + 높이÷11) × √(밝기÷2.2)<br />
+      <b>맵 렌더율</b> = 빛이 지나간 칸 ÷ 맵 전체 칸 <b>(누적, 80% 해금)</b><br />
+      <b>획득</b> = 새로 밝힌 면적 × 0.026 + 체류 트리클(4.0×√밝기)<br />
+      <b>이동속도</b>가 곧 칠할 수 있는 면적입니다
+    </div>
+
+    <button id="restartBtn">다시 쏘아 올리기</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+
+/* =========================================================
+   1. 상수 · 스탯 · 수식
+   ========================================================= */
+const FADE_TIME = 1.6;
+const TRICKLE_RATE = 4.0;        // 초당 기본 획득 (이미 밝힌 곳에 머물 때)
+// 새로 밝힌 "면적" 1당 획득. 칸 수로 주면 맵 크기에 따라 보상이 폭주하므로
+// 반드시 면적(칸수 × 칸면적) 기준으로 환산한다.
+const NEW_AREA_VALUE = 0.026;
+const POP_INTERVAL = 0.42;       // "+N" 팝업 주기(초)
+const CLEAR_AT = 0.80;           // 이 비율 이상 밝히면 다음 맵 해금
+const GRID = 160;                // 렌더 누적 격자 해상도 (맵 지름을 GRID×GRID 로 나눔)
+const CELL_LIT = 110;            // 이 값 이상이면 "밝혀진 칸"으로 집계
+
+const stats = {
+  brightness: { level: 0, base: 2.2, inc: 0.38, cost: 40, growth: 1.33, label: "밝기",     unit: "" },
+  size:       { level: 0, base: 1.0, inc: 0.14, cost: 35, growth: 1.33, label: "크기",     unit: "" },
+  height:     { level: 0, base: 4.5, inc: 1.0,  cost: 55, growth: 1.35, label: "높이",     unit: "m" },
+  duration:   { level: 0, base: 5.0, inc: 0.55, cost: 45, growth: 1.36, label: "지속시간", unit: "s" },
+  speed:      { level: 0, base: 7.0, inc: 1.9,  cost: 40, growth: 1.33, label: "이동속도", unit: "m/s" },
+};
+
+const eff = (k) => stats[k].base + stats[k].level * stats[k].inc;
+const costOf = (k) => Math.round(stats[k].cost * Math.pow(stats[k].growth, stats[k].level));
+
+/* ---------- 버프 (맵에서 줍는 일시 강화) ---------- */
+// shape 은 3D 아이템의 형태 — 색만으로는 구분이 어려우므로 모양까지 다르게 준다
+const BUFF_TYPES = {
+  speed:  { label: "질주", dur: 5.0, color: 0x8fe9ff, icon: "⚡", shape: "cone",
+            effect: "이동속도 1.9배" },
+  radius: { label: "확산", dur: 5.0, color: 0xffd980, icon: "☀", shape: "sphere",
+            effect: "조명 반경 1.55배" },
+  gain:   { label: "풍요", dur: 5.0, color: 0xa8ffb0, icon: "◆", shape: "octa",
+            effect: "획득량 2배" },
+  time:   { label: "연장", dur: 0,   color: 0xffa8e0, icon: "⏱", shape: "torus",
+            effect: "지속시간 +3초 (즉시)" },
+};
+let activeBuffs = {};   // { type: 남은시간 }
+let bonusTime = 0;      // "연장" 으로 늘어난 지속시간(초)
+
+const buffMul = (t) => (activeBuffs[t] > 0 ? true : false);
+const speedMul = () => (buffMul("speed") ? 1.9 : 1);
+const radiusMul = () => (buffMul("radius") ? 1.55 : 1);
+const gainMul = () => (buffMul("gain") ? 2.0 : 1);
+
+/** 지면 조명 반경: 크기·높이·밝기 3스탯이 기여하고, 버프가 곱해진다 */
+function lightRadius() {
+  return (2.6 + eff("size") * 2.4) * (1 + eff("height") / 11)
+    * Math.sqrt(eff("brightness") / 2.2) * radiusMul();
+}
+const moveSpeed = () => eff("speed") * speedMul();
+
+/* =========================================================
+   2. 맵 정의
+   ========================================================= */
+const MAPS = [
+  {
+    name: "잊혀진 마을",
+    desc: "태양이 사라진 뒤 잠든 첫 마을",
+    radius: 42,
+    skyDark: 0x05070f, skyLit: 0xc97a45,
+    groundDark: 0x0a0e16, groundLit: 0x6b5a3a,
+    moteColor: 0xffd9a0, flareColor: 0xfff2c0, lightColor: 0xffdf9c,
+    build: buildVillage,
+  },
+  {
+    name: "엘프의 숲",
+    desc: "발광 버섯과 고목이 숨 쉬는 숲",
+    radius: 80,
+    skyDark: 0x03080a, skyLit: 0x2f8f6b,
+    groundDark: 0x07110d, groundLit: 0x40704a,
+    moteColor: 0xa8ffd0, flareColor: 0xdfffe8, lightColor: 0xa8ffcf,
+    build: buildElvenForest,
+  },
+  {
+    name: "오로라 설원",
+    desc: "얼음 결정 위로 오로라가 흐르는 북극",
+    radius: 120,
+    skyDark: 0x04060f, skyLit: 0x4a72b0,
+    groundDark: 0x0c1220, groundLit: 0xbcd2e8,
+    moteColor: 0xcfe6ff, flareColor: 0xeef6ff, lightColor: 0xc0dcff,
+    build: buildAuroraField,
+  },
+  {
+    name: "수정 협곡",
+    desc: "빛을 품은 수정이 떠오르는 협곡",
+    radius: 150,
+    skyDark: 0x08040f, skyLit: 0x74409a,
+    groundDark: 0x100a1a, groundLit: 0x7a5f9c,
+    moteColor: 0xe8b8ff, flareColor: 0xf7e4ff, lightColor: 0xd6a4ff,
+    build: buildCrystalCanyon,
+  },
+];
+
+/* 맵별 진행 상태.
+   grid: 렌더 누적 격자(GRID×GRID, 0~255). 한 번 밝힌 곳은 판이 끝나도 남는다 —
+         맵을 여러 판에 걸쳐 조금씩 밝혀 나가는 것이 이 게임의 진행 그 자체다.
+   lit:  CELL_LIT 이상인 칸 수 (증분으로만 갱신해 매 프레임 전수 집계를 피한다)
+   total: 맵 원 안에 들어오는 칸 수 (분모) */
+const mapState = MAPS.map((_, i) => ({
+  best: 0, cleared: false, unlocked: i === 0,
+  grid: null, lit: 0, total: 0,
+}));
+
+/** 맵의 격자를 처음 쓸 때 만든다(원 안쪽 칸 수도 이때 센다) */
+function ensureGrid(index) {
+  const st = mapState[index];
+  if (st.grid) return st;
+  st.grid = new Uint8Array(GRID * GRID);
+  let total = 0;
+  const half = (GRID - 1) / 2;
+  for (let gy = 0; gy < GRID; gy++) {
+    for (let gx = 0; gx < GRID; gx++) {
+      const nx = (gx - half) / half, ny = (gy - half) / half;
+      if (nx * nx + ny * ny <= 1) total++;
+    }
+  }
+  st.total = total;
+  st.lit = 0;
+  return st;
+}
+
+/** 맵 좌표(월드 x,z) → 격자 인덱스 스케일 */
+const cellSize = (index) => (2 * MAPS[index].radius) / GRID;
+
+/** 현재 맵의 누적 렌더율(0~1) */
+function coverageOf(index) {
+  const st = mapState[index];
+  if (!st.grid || !st.total) return 0;
+  return st.lit / st.total;
+}
+
+/** 빛의 현재 위치를 격자에 찍는다. 반환값 = 이번에 새로 밝혀진 칸 수 */
+function paintLight(index, wx, wz, radius) {
+  const st = ensureGrid(index);
+  const cs = cellSize(index);
+  const half = (GRID - 1) / 2;
+  const cx = wx / cs + half, cy = wz / cs + half;
+  const cr = radius / cs;
+  if (cr < 0.35) return 0;
+
+  const x0 = Math.max(0, Math.floor(cx - cr)), x1 = Math.min(GRID - 1, Math.ceil(cx + cr));
+  const y0 = Math.max(0, Math.floor(cy - cr)), y1 = Math.min(GRID - 1, Math.ceil(cy + cr));
+  const inner = cr * 0.55, span = Math.max(0.0001, cr - inner);
+  let gained = 0;
+
+  for (let gy = y0; gy <= y1; gy++) {
+    const dy = gy - cy;
+    for (let gx = x0; gx <= x1; gx++) {
+      const dx = gx - cx;
+      const d = Math.hypot(dx, dy);
+      if (d > cr) continue;
+      // 중심은 진하게, 경계로 갈수록 옅게 찍어 테두리를 부드럽게 만든다
+      const f = d <= inner ? 1 : 1 - (d - inner) / span;
+      const v = Math.min(255, Math.round(255 * f * f));
+      const idx = gy * GRID + gx;
+      const prev = st.grid[idx];
+      if (v > prev) {
+        st.grid[idx] = v;
+        if (prev < CELL_LIT && v >= CELL_LIT) { st.lit++; gained++; }
+      }
+    }
+  }
+  return gained;
+}
+
+let currentMap = 0;      // 실제 플레이 중인 맵
+let pickerIndex = 0;     // 선택기에서 보고 있는 맵
+
+/* =========================================================
+   3. 게임 상태
+   ========================================================= */
+let currencyTotal = 0;
+let roundCurrency = 0;
+let roundNewCells = 0;   // 이번 판에 새로 밝힌 칸 수
+let minimapTimer = 0;
+let phase = "ready";     // ready | rising | holding | fading | ended
+let power = 0;           // 0~1 발광 강도 (모든 연출의 단일 소스)
+// 시간은 전부 누적 delta 기준(프레임레이트·탭 스로틀과 무관하게 보상/진행이 일치)
+let gameTime = 0;
+let phaseTime = 0;
+let popAccum = 0, popTimer = 0;
+let audioTimer = 0;
+
+/* 빛의 지면상 위치 — 플레이어가 WASD / 방향키로 움직인다 */
+const lightXZ = { x: 0, z: 0 };
+const keys = new Set();
+const MOVE_KEYS = {
+  KeyW: [0, -1], ArrowUp: [0, -1],
+  KeyS: [0, 1],  ArrowDown: [0, 1],
+  KeyA: [-1, 0], ArrowLeft: [-1, 0],
+  KeyD: [1, 0],  ArrowRight: [1, 0],
+};
+
+/* =========================================================
+   3.5 오디오 — Web Audio 절차 생성 (외부 음원 파일 없음)
+   맵마다 다른 음계를 쓰고, BGM 은 "실제로 밝혀진 정도(atmos)"에 따라
+   어둡고 희박한 상태에서 밝고 촘촘한 상태로 스스로 자라난다.
+   ========================================================= */
+const AudioSys = (() => {
+  let ctx = null, master = null, musicBus = null, sfxBus = null;
+  let noiseBuf = null;
+  let schedulerId = null, nextNoteTime = 0, stepIdx = 0;
+  let started = false, enabled = true, failed = false;
+  let cur = null, curIndex = 0;
+  let bright = 0;
+  const MUSIC_BASE = 1.30, SFX_BASE = 0.42;   // 믹스 기준값 (설정 슬라이더가 여기에 곱해진다)
+  let musicVol = 1, sfxVol = 1;
+
+  /* 맵별 음악 정체성 (root = 기준 주파수, scale = 반음 오프셋).
+     BGM 은 지속음 없이 감쇠하는 단음만 쌓아 만든다 — 웅웅거리는 소리를 남기지 않기 위해. */
+  const MUSIC = [
+    { root: 110.00, scale: [0, 3, 5, 7, 10],    beat: 0.62 }, // 잊혀진 마을 — A 단5음
+    { root: 146.83, scale: [0, 2, 3, 5, 7, 10], beat: 0.54 }, // 엘프의 숲 — D 도리안
+    { root: 92.50,  scale: [0, 2, 5, 7, 9],     beat: 0.74 }, // 오로라 설원 — F# 서스펜디드
+    { root: 69.30,  scale: [0, 1, 5, 7, 8],     beat: 0.66 }, // 수정 협곡 — C# 프리지안
+  ];
+
+  const semi = (root, n) => root * Math.pow(2, n / 12);
+
+  function makeNoiseBuffer() {
+    const len = Math.floor(ctx.sampleRate * 1.6);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  /** 엔벨로프가 붙은 단음 — 시작/종료를 램프로 처리해 클릭 노이즈를 막는다 */
+  function tone({ freq, to, dur = 0.4, type = "sine", gain = 0.12, attack = 0.012, at, bus, detune = 0 }) {
+    if (!started) return;
+    const t0 = (at ?? ctx.currentTime);
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.detune.value = detune;
+    o.frequency.setValueAtTime(Math.max(20, freq), t0);
+    if (to) o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gain, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(bus || sfxBus);
+    o.start(t0);
+    o.stop(t0 + dur + 0.06);
+  }
+
+  /** 밴드패스를 훑는 노이즈 — 휘리릭/쉬익 계열 */
+  function swoosh({ dur = 0.7, gain = 0.10, f0 = 200, f1 = 2000, q = 0.9, at }) {
+    if (!started) return;
+    const t0 = (at ?? ctx.currentTime);
+    const s = ctx.createBufferSource();
+    s.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = q;
+    bp.frequency.setValueAtTime(Math.max(20, f0), t0);
+    bp.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(gain, t0 + dur * 0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(bp).connect(g).connect(sfxBus);
+    s.start(t0);
+    s.stop(t0 + dur + 0.06);
+  }
+
+  /* ---------- BGM 스케줄러 (룩어헤드) ---------- */
+  function scheduleStep(s, t) {
+    const sc = cur.scale;
+    const pick = () => sc[Math.floor(Math.random() * sc.length)];
+
+    // 지속음(패드)은 쓰지 않는다 — 웅웅거리는 잡음처럼 들리기 때문에,
+    // BGM 은 전부 "울리고 사라지는" 감쇠음으로만 구성한다.
+
+    // 아르페지오 — 어두울 때는 드문드문, 밝아지면 촘촘해진다
+    if (Math.random() < 0.30 + bright * 0.55) {
+      const oct = 12 * (2 + (Math.random() < 0.42 ? 1 : 0));
+      tone({
+        freq: semi(cur.root, pick() + oct), dur: 1.3 + Math.random() * 0.9,
+        type: "triangle", gain: 0.058 + bright * 0.055, at: t, bus: musicBus,
+      });
+    }
+    // 화음감을 주는 받침음 — 2스텝마다 얹는다.
+    // +24 반음 이상으로 올려야 기준음이 낮은 맵(수정 협곡 69Hz)에서도 저역에 걸리지 않는다.
+    if (s % 2 === 0 && Math.random() < 0.55) {
+      tone({
+        freq: semi(cur.root, pick() + 24), dur: 1.8 + Math.random() * 0.8,
+        type: "sine", gain: 0.040 + bright * 0.030, at: t + 0.02, bus: musicBus,
+      });
+    }
+    // 4스텝마다 높은 벨 — 충분히 밝아진 뒤에만 등장
+    if (bright > 0.26 && s % 4 === 0 && Math.random() < bright) {
+      tone({
+        freq: semi(cur.root, pick() + 36), dur: 2.0,
+        type: "sine", gain: 0.030 + bright * 0.030, at: t + 0.04, bus: musicBus,
+      });
+    }
+  }
+
+  function scheduler() {
+    if (!started) return;
+    // 탭이 백그라운드였다면 setInterval 은 멈춰도 ctx 시계는 계속 흐른다.
+    // 밀린 시간을 그대로 예약하면 수십 개 노트가 한꺼번에 터지므로 현재로 건너뛴다.
+    if (nextNoteTime < ctx.currentTime) nextNoteTime = ctx.currentTime + 0.05;
+
+    const ahead = ctx.currentTime + 0.35;
+    let guard = 0;
+    while (nextNoteTime < ahead && guard++ < 8) {
+      scheduleStep(stepIdx, nextNoteTime);
+      nextNoteTime += cur.beat;
+      stepIdx++;
+    }
+  }
+
+  function ensure() {
+    if (started || failed) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { failed = true; return; }
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = enabled ? 0.9 : 0;
+      const comp = ctx.createDynamicsCompressor();  // 동시 발음이 겹쳐도 찌그러지지 않게
+      comp.threshold.value = -12;
+      comp.ratio.value = 6;
+      master.connect(comp).connect(ctx.destination);
+
+      musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_BASE * musicVol; musicBus.connect(master);
+      sfxBus = ctx.createGain();   sfxBus.gain.value = SFX_BASE * sfxVol;       sfxBus.connect(master);
+
+      noiseBuf = makeNoiseBuffer();
+      cur = MUSIC[curIndex] || MUSIC[0];
+      started = true;
+
+      nextNoteTime = ctx.currentTime + 0.1;
+      schedulerId = setInterval(scheduler, 60);
+      if (ctx.state === "suspended") ctx.resume();
+    } catch (e) {
+      failed = true;   // 오디오가 막힌 환경에서도 게임은 그대로 돌아간다
+    }
+  }
+
+  function setMap(index) {
+    curIndex = index;
+    if (!started) return;
+    cur = MUSIC[index] || MUSIC[0];
+    stepIdx = 0;
+  }
+
+  /** atmos(0~1) 를 받아 BGM 의 밀도·세기를 따라가게 한다
+      (지속음이 없으므로 scheduleStep 의 확률·게인에만 반영된다) */
+  function setBrightness(v) {
+    bright = Math.max(0, Math.min(1, v));
+  }
+
+  function toggle() {
+    ensure();
+    enabled = !enabled;
+    if (started) master.gain.setTargetAtTime(enabled ? 0.9 : 0, ctx.currentTime, 0.08);
+    return enabled;
+  }
+
+  /* ---------- 효과음 ---------- */
+  const sfx = {
+    launch() {
+      swoosh({ dur: 1.0, gain: 0.085, f0: 160, f1: 2100, q: 0.8 });
+      tone({ freq: semi(cur.root, 0), to: semi(cur.root, 19), dur: 0.95, type: "triangle", gain: 0.075 });
+    },
+    peak() {  // 절정 도달 — 상승 3음
+      const sc = cur.scale;
+      [0, 2, 4].forEach((i, k) => {
+        tone({
+          freq: semi(cur.root, sc[i % sc.length] + 36), dur: 1.1,
+          type: "sine", gain: 0.07, at: ctx.currentTime + k * 0.075,
+        });
+      });
+    },
+    fade() {  // 빛이 스러짐 — 하강
+      tone({ freq: semi(cur.root, 24), to: semi(cur.root, 5), dur: 1.5, type: "triangle", gain: 0.06 });
+      swoosh({ dur: 1.4, gain: 0.05, f0: 1400, f1: 180, q: 0.8 });
+    },
+    spark(amount) {  // 재화 획득 — 아주 작은 반짝임 (0.42초마다 울리므로 절제)
+      const sc = cur.scale;
+      const n = sc[Math.floor(Math.random() * sc.length)] + 48;
+      const g = Math.min(0.05, 0.022 + amount * 0.0016);
+      tone({ freq: semi(cur.root, n), dur: 0.34, type: "sine", gain: g, attack: 0.006 });
+    },
+    upgrade() {  // 강화 구매 — 두 음 상승
+      tone({ freq: semi(cur.root, 24), dur: 0.16, type: "square", gain: 0.045 });
+      tone({ freq: semi(cur.root, 31), dur: 0.3, type: "triangle", gain: 0.06, at: ctx.currentTime + 0.075 });
+    },
+    clear() {  // 맵 클리어 — 아르페지오 + 반짝임
+      [0, 4, 7, 12, 16].forEach((n, k) => {
+        tone({
+          freq: semi(cur.root, n + 24), dur: 1.6, type: "triangle",
+          gain: 0.07, at: ctx.currentTime + k * 0.11,
+        });
+      });
+      swoosh({ dur: 1.7, gain: 0.045, f0: 700, f1: 4200, q: 0.6, at: ctx.currentTime + 0.1 });
+    },
+    roundEnd() {
+      tone({ freq: semi(cur.root, 12), dur: 0.8, type: "sine", gain: 0.05 });
+    },
+    click() {
+      tone({ freq: semi(cur.root, 26), dur: 0.09, type: "triangle", gain: 0.04, attack: 0.004 });
+    },
+    pickup() {  // 버프 획득 — 밝은 두 음
+      tone({ freq: semi(cur.root, 28), dur: 0.14, type: "triangle", gain: 0.07 });
+      tone({ freq: semi(cur.root, 35), dur: 0.36, type: "sine", gain: 0.075, at: ctx.currentTime + 0.06 });
+    },
+  };
+
+  // sfx 호출이 오디오 미초기화 상태에서도 안전하도록 감싼다
+  const safeSfx = {};
+  Object.keys(sfx).forEach((k) => {
+    safeSfx[k] = (...a) => { if (started && enabled) { try { sfx[k](...a); } catch (e) {} } };
+  });
+
+  /** 설정 슬라이더 — 0~1 */
+  function setVolumes(m, s) {
+    if (Number.isFinite(m)) musicVol = Math.max(0, Math.min(1, m));
+    if (Number.isFinite(s)) sfxVol = Math.max(0, Math.min(1, s));
+    if (!started) return;
+    const t = ctx.currentTime;
+    musicBus.gain.setTargetAtTime(MUSIC_BASE * musicVol, t, 0.04);
+    sfxBus.gain.setTargetAtTime(SFX_BASE * sfxVol, t, 0.04);
+  }
+  const getVolumes = () => ({ music: musicVol, sfx: sfxVol });
+
+  return { ensure, setMap, setBrightness, toggle, sfx: safeSfx, isEnabled: () => enabled,
+           setVolumes, getVolumes };
+})();
+
+/* =========================================================
+   4. Three.js 기본 셋업
+   ========================================================= */
+const container = document.getElementById("app");
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 900);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.25, 0.6, 0.35);
+composer.addPass(bloomPass);
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+const ambient = new THREE.AmbientLight(0x1a2030, 0.55);
+scene.add(ambient);
+
+const flareLight = new THREE.PointLight(0xffdf9c, 0, 30, 2);
+scene.add(flareLight);
+
+/* ---------- 빛 구체 ---------- */
+const flareMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0 });
+const flareMesh = new THREE.Mesh(new THREE.SphereGeometry(0.5, 22, 22), flareMat);
+scene.add(flareMesh);
+
+/* ---------- 밝기 표현: 디버그 ray ---------- */
+const RAY_COUNT = 28;
+const rayGeo = new THREE.BufferGeometry();
+{
+  const pos = new Float32Array(RAY_COUNT * 6);
+  for (let i = 0; i < RAY_COUNT; i++) {
+    // 하반구 위주로 방사 (지면을 향해 뻗는 느낌)
+    const theta = (i / RAY_COUNT) * Math.PI * 2 + (i % 2) * 0.11;
+    const phi = 0.30 + (i % 4) * 0.30;
+    const d = new THREE.Vector3(
+      Math.cos(theta) * Math.sin(phi),
+      -Math.cos(phi) * 0.85,
+      Math.sin(theta) * Math.sin(phi)
+    ).normalize();
+    pos.set([0, 0, 0, d.x, d.y, d.z], i * 6);
+  }
+  rayGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+}
+const rayMat = new THREE.LineBasicMaterial({
+  color: 0xffe6b0, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const rays = new THREE.LineSegments(rayGeo, rayMat);
+scene.add(rays);
+
+/* ---------- 조명 반경 기즈모(지면 링) ---------- */
+const ringMat = new THREE.MeshBasicMaterial({
+  color: 0xffe2a8, transparent: true, opacity: 0, side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+});
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.965, 1.0, 128), ringMat);
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.03;
+scene.add(ring);
+
+const innerRingMat = ringMat.clone();
+const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.5, 96), innerRingMat);
+innerRing.rotation.x = -Math.PI / 2;
+innerRing.position.y = 0.03;
+scene.add(innerRing);
+
+/* ---------- 재화 파티클(내리는 빛가루) ---------- */
+const MOTE_MAX = 900;
+const motePos = new Float32Array(MOTE_MAX * 3);
+const moteVel = new Float32Array(MOTE_MAX);
+const moteSeed = new Float32Array(MOTE_MAX);
+const moteGeo = new THREE.BufferGeometry();
+moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+const moteMat = new THREE.PointsMaterial({
+  color: 0xffd9a0, size: 0.22, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+});
+const motes = new THREE.Points(moteGeo, moteMat);
+scene.add(motes);
+
+/** 빛가루는 항상 "빛의 현재 위치" 주변에서 생겨 아래로 내린다.
+    (원점 기준으로 뿌리면 빛이 이동한 뒤 파티클만 중앙에 남는다) */
+function spawnMote(i, radius, topY) {
+  const a = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(Math.random()) * radius;
+  motePos[i * 3] = lightXZ.x + Math.cos(a) * r;
+  motePos[i * 3 + 1] = topY * (0.35 + Math.random() * 0.65);
+  motePos[i * 3 + 2] = lightXZ.z + Math.sin(a) * r;
+  moteVel[i] = 1.4 + Math.random() * 2.4;
+  moteSeed[i] = Math.random() * Math.PI * 2;
+}
+for (let i = 0; i < MOTE_MAX; i++) spawnMote(i, 10, 12);
+
+/* ---------- 별 ---------- */
+const starGeo = new THREE.BufferGeometry();
+{
+  const n = 600, p = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = 190 + Math.random() * 90;
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.random() * Math.PI * 0.52;
+    p[i * 3] = r * Math.cos(th) * Math.sin(ph);
+    p[i * 3 + 1] = r * Math.cos(ph) + 8;
+    p[i * 3 + 2] = r * Math.sin(th) * Math.sin(ph);
+  }
+  starGeo.setAttribute("position", new THREE.BufferAttribute(p, 3));
+}
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, transparent: true, opacity: 0.85 });
+scene.add(new THREE.Points(starGeo, starMat));
+
+/* =========================================================
+   5. 맵 빌더
+   ========================================================= */
+/** 현재 맵에서 밝아짐에 반응하는 대상들 */
+// pos(월드 위치)를 함께 등록하면 엔진이 "조명 반경까지의 거리"로 오브젝트별 밝아짐을 계산한다.
+// pos 가 없으면 중심으로 취급(항상 밝아짐).
+let litTargets = [];   // { mat, dark:Color, lit:Color, emi:number, pos?:Vector3 }
+let glowTargets = [];  // { mat, max:number, pos?:Vector3 }
+let mapTickers = [];   // (t, atmos) => void
+let mapObjects = [];   // dispose 대상
+let groundMat = null;
+let groundLitMat = null, groundLitMesh = null;
+
+function addMapObject(o) { mapObjects.push(o); scene.add(o); }
+
+/* 누적 렌더 격자를 그대로 알파로 쓰는 지면 오버레이 텍스처.
+   alphaMap 은 셰이더에서 .g 채널을 읽으므로 RGBA 네 채널을 같은 값으로 채운다. */
+let coverTex = null, coverTexData = null;
+
+function makeCoverTexture() {
+  coverTexData = new Uint8Array(GRID * GRID * 4);
+  coverTex = new THREE.DataTexture(coverTexData, GRID, GRID, THREE.RGBAFormat);
+  coverTex.minFilter = THREE.LinearFilter;
+  coverTex.magFilter = THREE.LinearFilter;
+  coverTex.needsUpdate = true;
+  return coverTex;
+}
+
+/** 격자(Uint8) → 텍스처 픽셀로 복사.
+    평면을 -90° 눕히면 텍스처 v축이 월드 -Z 를 향하므로 행 순서를 뒤집어야
+    격자 좌표와 실제 지면 위치가 일치한다(안 뒤집으면 칠한 자리가 Z 로 반사된다). */
+function syncCoverTexture(index) {
+  const st = mapState[index];
+  if (!st.grid || !coverTexData) return;
+  for (let gy = 0; gy < GRID; gy++) {
+    const src = gy * GRID;
+    const dst = (GRID - 1 - gy) * GRID;
+    for (let gx = 0; gx < GRID; gx++) {
+      const v = st.grid[src + gx];
+      const o = (dst + gx) * 4;
+      coverTexData[o] = v; coverTexData[o + 1] = v; coverTexData[o + 2] = v; coverTexData[o + 3] = v;
+    }
+  }
+  coverTex.needsUpdate = true;
+}
+
+function makeGround(cfg) {
+  // 기본 지면은 언제나 어둡다 — 밝음은 아래 "누적 렌더" 오버레이가 칠해진 만큼만 덮는다
+  groundMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(cfg.groundDark), roughness: 1, emissive: 0x000000,
+  });
+  const g = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius * 1.5, 96), groundMat);
+  g.rotation.x = -Math.PI / 2;
+  addMapObject(g);
+
+  // 격자에 칠해진 영역만 드러나는 오버레이 (판이 끝나도 남는다)
+  groundLitMat = new THREE.MeshBasicMaterial({
+    // 조명을 받지 않는 오버레이라 그대로 쓰면 과노출된다 — 톤을 낮춰 깐다
+    color: new THREE.Color(cfg.groundLit).multiplyScalar(0.72),
+    transparent: true, opacity: 0.9,
+    alphaMap: makeCoverTexture(),
+    depthWrite: false,
+  });
+  // 격자는 맵 원의 바운딩 정사각형을 덮으므로 평면 크기도 지름에 맞춘다
+  groundLitMesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.radius * 2, cfg.radius * 2), groundLitMat);
+  groundLitMesh.rotation.x = -Math.PI / 2;
+  groundLitMesh.position.y = 0.02;
+  addMapObject(groundLitMesh);
+}
+
+/* 맵이 커진 만큼 오브젝트도 늘려 밀도를 유지한다(빌더들은 이 헬퍼로만 배치한다) */
+const SCATTER_DENSITY = 2.8;
+
+function scatter(count, minR, maxR, fn) {
+  const n = Math.round(count * SCATTER_DENSITY);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
+    // 원 안에 고르게 퍼지도록 반지름을 √분포로 뽑는다
+    const t = Math.sqrt(Math.random());
+    const r = minR + (maxR - minR) * t;
+    fn(Math.cos(a) * r, Math.sin(a) * r, i);
+  }
+}
+
+/* ---- 맵 1: 잊혀진 마을 ---- */
+function buildVillage(cfg) {
+  makeGround(cfg);
+
+  /* ---------- 절차적 캔버스 텍스처 (외부 에셋 없이 디테일용) ---------- */
+  function canvasTex(size, draw) {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    draw(c.getContext("2d"), size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  // 지면 — 은은한 흙/자갈 얼룩 (groundMat 은 makeGround 가 이미 할당)
+  if (groundMat) {
+    const groundTex = canvasTex(256, (ctx, s) => {
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 220; i++) {
+        ctx.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.09})`;
+        const r = 2 + Math.random() * 9;
+        ctx.beginPath(); ctx.arc(Math.random() * s, Math.random() * s, r, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    groundTex.repeat.set(9, 9);
+    groundMat.map = groundTex;
+    groundMat.needsUpdate = true;
+  }
+
+  // 초가 지붕 — 사선 이엉 줄무늬
+  const thatchTex = canvasTex(128, (ctx, s) => {
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 3;
+    for (let y = -s; y < s * 2; y += 8) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y - s); ctx.stroke(); }
+  });
+
+  // 벽 — 판자/돌 결
+  const wallTex = canvasTex(128, (ctx, s) => {
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = "rgba(0,0,0,0.28)"; ctx.lineWidth = 2;
+    for (let y = 8; y < s; y += 16) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y); ctx.stroke(); }
+    for (let i = 0; i < 34; i++) {
+      const y = Math.floor(Math.random() * (s / 16)) * 16, x = Math.random() * s;
+      ctx.strokeStyle = "rgba(0,0,0,0.14)";
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 16); ctx.stroke();
+    }
+  });
+
+  // 창문 — 4분할 창틀 알파 마스크 (밝을 때 십자 창틀이 있는 불빛으로 보임)
+  const winTex = canvasTex(64, (ctx, s) => {
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = "#fff";
+    const m = s * 0.14;
+    ctx.fillRect(m, m, s / 2 - m * 1.4, s / 2 - m * 1.4);
+    ctx.fillRect(s / 2 + m * 0.4, m, s / 2 - m * 1.4, s / 2 - m * 1.4);
+    ctx.fillRect(m, s / 2 + m * 0.4, s / 2 - m * 1.4, s / 2 - m * 1.4);
+    ctx.fillRect(s / 2 + m * 0.4, s / 2 + m * 0.4, s / 2 - m * 1.4, s / 2 - m * 1.4);
+  });
+
+  /* ---------- 공유 지오메트리 ---------- */
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const roofGeo = new THREE.ConeGeometry(0.82, 1, 4);
+  const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 12);
+  const coneGeo = new THREE.ConeGeometry(1, 1, 10);
+  const winGeo = new THREE.PlaneGeometry(1, 1);
+  const branchGeo = new THREE.CylinderGeometry(0.04, 0.09, 1, 5);
+  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+
+  const darkWall = new THREE.Color(0x0d0f18), litWall = new THREE.Color(0xb98a4f);
+  const darkRoof = new THREE.Color(0x0a0806), litRoof = new THREE.Color(0x6b3f28);
+  const darkStone = new THREE.Color(0x10121c), litStone = new THREE.Color(0x8a8270);
+  const darkWood = new THREE.Color(0x0b0906), litWood = new THREE.Color(0x5c4527);
+  const darkTrunk = new THREE.Color(0x0a0907), litTrunk = new THREE.Color(0x4a3624);
+  const darkHay = new THREE.Color(0x0e0c08), litHay = new THREE.Color(0x8a7038);
+  const accent = new THREE.Color(0xffcf7a);
+
+  // 로컬 좌표(lx, lz)를 회전각 ry 로 회전시켜 (x, z) 기준 월드 좌표로 변환
+  const rot = (x, z, ry, lx, lz) => ({
+    x: x + lx * Math.cos(ry) + lz * Math.sin(ry),
+    z: z - lx * Math.sin(ry) + lz * Math.cos(ry),
+  });
+
+  const winGlows = []; // 창문 개별 반짝임용
+
+  /* ---------- 초가/석조 집 ---------- */
+  scatter(7, 4.6, cfg.radius * 0.92, (x, z, i) => {
+    const w = 1.7 + Math.random() * 1.1, h = 1.5 + Math.random() * 1.2, d = 1.4 + Math.random() * 1.0;
+    const ry = Math.atan2(-x, -z) + (Math.random() - 0.5) * 0.5; // 대략 마을 중심을 바라보게
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: darkWall.clone(), roughness: 0.95, map: wallTex });
+    const body = new THREE.Mesh(boxGeo, wallMat);
+    body.scale.set(w, h, d);
+    body.position.set(x, h / 2, z);
+    body.rotation.y = ry;
+    addMapObject(body);
+    litTargets.push({ mat: wallMat, dark: darkWall, lit: litWall, emi: 0.16, pos: body.position.clone() });
+
+    const roofH = h * 0.62;
+    const roofMat = new THREE.MeshStandardMaterial({ color: darkRoof.clone(), roughness: 1, map: thatchTex });
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    const rs = Math.max(w, d) * 0.95;
+    roof.scale.set(rs, roofH, rs);
+    roof.position.set(x, h + roofH * 0.5, z);
+    roof.rotation.y = Math.PI / 4 + ry;
+    addMapObject(roof);
+    litTargets.push({ mat: roofMat, dark: darkRoof, lit: litRoof, emi: 0.1, pos: roof.position.clone() });
+
+    // 굴뚝 (지붕 뒤쪽)
+    const chimMat = new THREE.MeshStandardMaterial({ color: darkStone.clone(), roughness: 1 });
+    const chimney = new THREE.Mesh(boxGeo, chimMat);
+    chimney.scale.set(0.26, h * 0.6, 0.26);
+    const cp = rot(x, z, ry, w * 0.25, -d * 0.32);
+    chimney.position.set(cp.x, h + h * 0.3, cp.z);
+    addMapObject(chimney);
+    litTargets.push({ mat: chimMat, dark: darkStone, lit: litStone, emi: 0.08, pos: chimney.position.clone() });
+
+    // 창문 2개 — 중심을 바라보는 앞면에 배치, 빛이 닿으면 따뜻하게 켜짐
+    [-1, 1].forEach((side) => {
+      const wMat = new THREE.MeshBasicMaterial({
+        color: accent.clone(), transparent: true, opacity: 0, alphaMap: winTex, depthWrite: false,
+      });
+      const win = new THREE.Mesh(winGeo, wMat);
+      win.scale.set(0.4, 0.48, 1);
+      const wp = rot(x, z, ry, side * w * 0.26, d / 2 + 0.02);
+      win.position.set(wp.x, h * 0.56, wp.z);
+      win.rotation.y = ry;
+      addMapObject(win);
+      const seed = Math.random() * Math.PI * 2;
+      glowTargets.push({ mat: wMat, max: 0.85, pos: win.position.clone() });
+      winGlows.push({ mat: wMat, seed });
+    });
+  });
+
+  /* ---------- 마을 중앙 우물 (낮은 구조물, 중심 근처) ---------- */
+  const wellCenter = { x: 1.6, z: -1.2 };
+  const wellMat = new THREE.MeshStandardMaterial({ color: darkStone.clone(), roughness: 1, map: wallTex });
+  const well = new THREE.Mesh(cylGeo, wellMat);
+  well.scale.set(0.95, 0.65, 0.95);
+  well.position.set(wellCenter.x, 0.325, wellCenter.z);
+  addMapObject(well);
+  litTargets.push({ mat: wellMat, dark: darkStone, lit: litStone, emi: 0.12, pos: well.position.clone() });
+
+  const wellRoofMat = new THREE.MeshStandardMaterial({ color: darkRoof.clone(), roughness: 1, map: thatchTex });
+  const wellRoof = new THREE.Mesh(coneGeo, wellRoofMat);
+  wellRoof.scale.set(1.15, 0.7, 1.15);
+  wellRoof.position.set(wellCenter.x, 2.05, wellCenter.z);
+  addMapObject(wellRoof);
+  litTargets.push({ mat: wellRoofMat, dark: darkRoof, lit: litRoof, emi: 0.1, pos: wellRoof.position.clone() });
+
+  [-1, 1].forEach((side) => {
+    const postMat = new THREE.MeshStandardMaterial({ color: darkWood.clone(), roughness: 1 });
+    const post = new THREE.Mesh(boxGeo, postMat);
+    post.scale.set(0.12, 1.7, 0.12);
+    post.position.set(wellCenter.x + side * 0.75, 0.85, wellCenter.z);
+    addMapObject(post);
+    litTargets.push({ mat: postMat, dark: darkWood, lit: litWood, emi: 0.1, pos: post.position.clone() });
+  });
+
+  /* ---------- 외곽 울타리 — 마을을 두르는 낮은 나무 울타리 ---------- */
+  const fenceCount = 20;
+  const fenceR = cfg.radius * 0.97;
+  for (let i = 0; i < fenceCount; i++) {
+    const a = (i / fenceCount) * Math.PI * 2;
+    const r = fenceR + (Math.random() - 0.5) * 0.6;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const fMat = new THREE.MeshStandardMaterial({ color: darkWood.clone(), roughness: 1 });
+    const panel = new THREE.Mesh(boxGeo, fMat);
+    panel.scale.set(1.3, 0.7 + Math.random() * 0.2, 0.1);
+    panel.position.set(x, 0.4, z);
+    panel.rotation.y = a + Math.PI / 2;
+    addMapObject(panel);
+    litTargets.push({ mat: fMat, dark: darkWood, lit: litWood, emi: 0.08, pos: panel.position.clone() });
+  }
+
+  /* ---------- 마른 나무 (잎이 진 앙상한 나무) ---------- */
+  scatter(7, 5, cfg.radius * 0.9, (x, z) => {
+    const th = 1.6 + Math.random() * 1.6;
+    const tMat = new THREE.MeshStandardMaterial({ color: darkTrunk.clone(), roughness: 1 });
+    const trunk = new THREE.Mesh(cylGeo, tMat);
+    trunk.scale.set(0.16, th, 0.16);
+    trunk.position.set(x, th / 2, z);
+    addMapObject(trunk);
+    litTargets.push({ mat: tMat, dark: darkTrunk, lit: litTrunk, emi: 0.1, pos: trunk.position.clone() });
+
+    for (let b = 0; b < 3; b++) {
+      const bMat = new THREE.MeshStandardMaterial({ color: darkTrunk.clone(), roughness: 1 });
+      const branch = new THREE.Mesh(branchGeo, bMat);
+      const bl = 0.7 + Math.random() * 0.6;
+      branch.scale.set(1, bl, 1);
+      const ang = (b / 3) * Math.PI * 2 + Math.random();
+      branch.position.set(x + Math.cos(ang) * bl * 0.35, th - 0.1 + bl * 0.4, z + Math.sin(ang) * bl * 0.35);
+      branch.rotation.z = Math.cos(ang) * 0.9;
+      branch.rotation.x = Math.sin(ang) * 0.9;
+      addMapObject(branch);
+      litTargets.push({ mat: bMat, dark: darkTrunk, lit: litTrunk, emi: 0.1, pos: branch.position.clone() });
+    }
+  });
+
+  /* ---------- 수레 (마을 초입) ---------- */
+  (() => {
+    const cx = -5.5, cz = 4.5, ry = 0.5;
+    const bedMat = new THREE.MeshStandardMaterial({ color: darkWood.clone(), roughness: 1 });
+    const bed = new THREE.Mesh(boxGeo, bedMat);
+    bed.scale.set(1.6, 0.35, 0.9);
+    const bp = rot(cx, cz, ry, 0, 0);
+    bed.position.set(bp.x, 0.55, bp.z);
+    bed.rotation.y = ry;
+    addMapObject(bed);
+    litTargets.push({ mat: bedMat, dark: darkWood, lit: litWood, emi: 0.1, pos: bed.position.clone() });
+
+    [-1, 1].forEach((side) => {
+      const wheelMat = new THREE.MeshStandardMaterial({ color: darkStone.clone(), roughness: 1 });
+      const wheel = new THREE.Mesh(cylGeo, wheelMat);
+      wheel.scale.set(0.42, 0.12, 0.42);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.rotation.z = ry;
+      const wp = rot(cx, cz, ry, side * 0.7, 0);
+      wheel.position.set(wp.x, 0.42, wp.z);
+      addMapObject(wheel);
+      litTargets.push({ mat: wheelMat, dark: darkStone, lit: litStone, emi: 0.1, pos: wheel.position.clone() });
+    });
+
+    const shaftMat = new THREE.MeshStandardMaterial({ color: darkWood.clone(), roughness: 1 });
+    const shaft = new THREE.Mesh(boxGeo, shaftMat);
+    shaft.scale.set(0.1, 0.1, 1.6);
+    const sp = rot(cx, cz, ry, 0, 1.1);
+    shaft.position.set(sp.x, 0.4, sp.z);
+    shaft.rotation.y = ry;
+    addMapObject(shaft);
+    litTargets.push({ mat: shaftMat, dark: darkWood, lit: litWood, emi: 0.1, pos: shaft.position.clone() });
+  })();
+
+  /* ---------- 건초더미 ---------- */
+  scatter(5, 5, cfg.radius * 0.88, (x, z) => {
+    const hMat = new THREE.MeshStandardMaterial({ color: darkHay.clone(), roughness: 1 });
+    const hay = new THREE.Mesh(rockGeo, hMat);
+    const s = 0.55 + Math.random() * 0.3;
+    hay.scale.set(s * 1.3, s * 0.85, s * 1.3);
+    hay.position.set(x, s * 0.5, z);
+    hay.rotation.y = Math.random() * Math.PI;
+    addMapObject(hay);
+    litTargets.push({ mat: hMat, dark: darkHay, lit: litHay, emi: 0.12, pos: hay.position.clone() });
+  });
+
+  /* ---------- 돌무더기 / 잔해 ---------- */
+  scatter(9, 3.5, cfg.radius * 0.95, (x, z) => {
+    const rMat = new THREE.MeshStandardMaterial({ color: darkStone.clone(), roughness: 1 });
+    const rock = new THREE.Mesh(rockGeo, rMat);
+    const s = 0.25 + Math.random() * 0.35;
+    rock.scale.set(s, s * 0.8, s);
+    rock.position.set(x, s * 0.4, z);
+    rock.rotation.set(Math.random(), Math.random(), Math.random());
+    addMapObject(rock);
+    litTargets.push({ mat: rMat, dark: darkStone, lit: litStone, emi: 0.1, pos: rock.position.clone() });
+  });
+
+  /* ---------- 낮은 돌담 조각 ---------- */
+  scatter(5, 6, cfg.radius * 0.85, (x, z, i) => {
+    const wMat = new THREE.MeshStandardMaterial({ color: darkStone.clone(), roughness: 1, map: wallTex });
+    const wall = new THREE.Mesh(boxGeo, wMat);
+    wall.scale.set(1.6, 0.5, 0.3);
+    wall.position.set(x, 0.25, z);
+    wall.rotation.y = (i / 5) * Math.PI * 2 + Math.random() * 0.4;
+    addMapObject(wall);
+    litTargets.push({ mat: wMat, dark: darkStone, lit: litStone, emi: 0.1, pos: wall.position.clone() });
+  });
+
+  /* ---------- 길가 등불 — 발광 액센트 ---------- */
+  const lanternGlows = [];
+  scatter(5, 6.5, cfg.radius * 0.8, (x, z) => {
+    const poleMat = new THREE.MeshStandardMaterial({ color: darkWood.clone(), roughness: 1 });
+    const pole = new THREE.Mesh(cylGeo, poleMat);
+    pole.scale.set(0.08, 1.6, 0.08);
+    pole.position.set(x, 0.8, z);
+    addMapObject(pole);
+    litTargets.push({ mat: poleMat, dark: darkWood, lit: litWood, emi: 0.1, pos: pole.position.clone() });
+
+    const glowMat = new THREE.MeshBasicMaterial({ color: accent.clone(), transparent: true, opacity: 0 });
+    const glow = new THREE.Mesh(rockGeo, glowMat);
+    glow.scale.setScalar(0.16);
+    glow.position.set(x, 1.65, z);
+    addMapObject(glow);
+    const seed = Math.random() * Math.PI * 2;
+    glowTargets.push({ mat: glowMat, max: 1, pos: glow.position.clone() });
+    lanternGlows.push({ mat: glowMat, seed });
+  });
+
+  /* ---------- 애니메이션: 창문/등불의 은은한 흔들림 ---------- */
+  mapTickers.push((t) => {
+    lanternGlows.forEach(({ mat, seed }) => {
+      const flicker = 0.85 + 0.15 * Math.sin(t * 3.2 + seed) * Math.sin(t * 1.1 + seed * 2);
+      mat.opacity *= flicker;
+    });
+    winGlows.forEach(({ mat, seed }) => {
+      const flicker = 0.92 + 0.08 * Math.sin(t * 1.6 + seed);
+      mat.opacity *= flicker;
+    });
+  });
+}
+
+/* ---- 맵 2: 엘프의 숲 ---- */
+function buildElvenForest(cfg) {
+  makeGround(cfg);
+
+  // ---- 팔레트 파생 ----
+  const accent = new THREE.Color(0xa8ffd0);
+  const skyLitHSL = { h: 0, s: 0, l: 0 };
+  new THREE.Color(cfg.skyLit).getHSL(skyLitHSL);
+
+  const darkTrunk = new THREE.Color(0x081410), litTrunk = new THREE.Color(0x45703f);
+  const darkCanopy = new THREE.Color(0x05170f);
+  const darkStem = new THREE.Color(0x0d1a16), litStem = new THREE.Color(0x6f8f7a);
+  const darkRock = new THREE.Color(0x0a120d), litRock = new THREE.Color(0x4d6a52);
+  const darkRoot = new THREE.Color(0x070f0b), litRoot = new THREE.Color(0x3a5030);
+  const darkPost = new THREE.Color(0x0a0805), litPost = new THREE.Color(0x5a4a34);
+  const darkArch = new THREE.Color(0x0c1613), litArch = new THREE.Color(0x5f7d68);
+  const darkStream = new THREE.Color(0x051512), litStream = new THREE.Color(0x8fd9b8);
+
+  // ---- 공유 지오메트리(단위 크기, 개별 scale 로 변주) ----
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 1, 8);
+  const canopyGeo = new THREE.ConeGeometry(1, 1, 7);
+  const stemGeo = new THREE.CylinderGeometry(0.06, 0.09, 1, 6);
+  const capGeo = new THREE.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+  const rootGeo = new THREE.TorusGeometry(1, 0.14, 6, 16, Math.PI * 0.82);
+  const postGeo = new THREE.CylinderGeometry(0.09, 0.12, 1, 6);
+  const lanternGeo = new THREE.OctahedronGeometry(1, 0);
+  const archGeo = new THREE.TorusGeometry(1, 0.30, 8, 24, Math.PI);
+
+  const mushroomCaps = []; // 맥동 애니메이션용
+
+  // ---- 거대한 고목 + 층층 캐노피 ----
+  scatter(11, 4.5, cfg.radius * 0.96, (x, z, i) => {
+    const s = 0.75 + Math.random() * 0.85;
+    const th = (3.2 + Math.random() * 4.0) * s;
+
+    const tMat = new THREE.MeshStandardMaterial({ color: darkTrunk.clone(), roughness: 0.95 });
+    const trunk = new THREE.Mesh(trunkGeo, tMat);
+    trunk.scale.set(s, th, s);
+    trunk.position.set(x, th / 2, z);
+    trunk.rotation.y = Math.random() * Math.PI;
+    addMapObject(trunk);
+    litTargets.push({ mat: tMat, dark: darkTrunk, lit: litTrunk, emi: 0.12, pos: trunk.position.clone() });
+
+    const layers = 2 + (i % 2);
+    for (let L = 0; L < layers; L++) {
+      const cr = (1.7 - L * 0.38) * s * (0.85 + Math.random() * 0.3);
+      const ch = 1.75 * s;
+      const hue = (skyLitHSL.h + (Math.random() - 0.5) * 0.06 + 1) % 1;
+      const cLitCol = new THREE.Color().setHSL(hue, Math.min(0.9, skyLitHSL.s + 0.05), 0.30 + Math.random() * 0.08);
+      const cMat = new THREE.MeshStandardMaterial({ color: darkCanopy.clone(), roughness: 0.88, flatShading: true });
+      const cone = new THREE.Mesh(canopyGeo, cMat);
+      cone.scale.set(cr, ch, cr);
+      const cy = th * 0.66 + L * ch * 0.6;
+      cone.position.set(x, cy, z);
+      cone.rotation.y = Math.random() * Math.PI;
+      addMapObject(cone);
+      litTargets.push({ mat: cMat, dark: darkCanopy, lit: cLitCol, emi: 0.22, pos: cone.position.clone() });
+    }
+  });
+
+  // ---- 발광 버섯 군락 ----
+  scatter(20, 2.5, cfg.radius * 1.05, (x, z) => {
+    const s = 0.55 + Math.random() * 1.4;
+    const stemH = 0.42 * s;
+    const sMat = new THREE.MeshStandardMaterial({ color: darkStem.clone(), roughness: 0.9 });
+    const stem = new THREE.Mesh(stemGeo, sMat);
+    stem.scale.set(s, stemH, s);
+    stem.position.set(x, stemH / 2, z);
+    addMapObject(stem);
+    litTargets.push({ mat: sMat, dark: darkStem, lit: litStem, emi: 0.1, pos: stem.position.clone() });
+
+    const capR = 0.2 * s * (0.8 + Math.random() * 0.6);
+    const hue = (0.42 + (Math.random() - 0.5) * 0.08 + 1) % 1;
+    const capColor = new THREE.Color().setHSL(hue, 0.85, 0.72);
+    const capMat = new THREE.MeshBasicMaterial({
+      color: capColor, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const cap = new THREE.Mesh(capGeo, capMat);
+    cap.scale.setScalar(capR);
+    cap.position.set(x, stemH + capR * 0.4, z);
+    addMapObject(cap);
+    glowTargets.push({ mat: capMat, max: 0.55 + Math.random() * 0.4, pos: cap.position.clone() });
+    mushroomCaps.push({ mesh: cap, base: capR, seed: Math.random() * Math.PI * 2 });
+  });
+
+  // ---- 이끼 낀 바위 ----
+  scatter(11, 3, cfg.radius * 1.1, (x, z) => {
+    const s = 0.8 + Math.random() * 1.6;
+    const mat = new THREE.MeshStandardMaterial({ color: darkRock.clone(), roughness: 0.95, flatShading: true });
+    const m = new THREE.Mesh(rockGeo, mat);
+    m.scale.set(s, s * 0.7, s);
+    m.position.set(x, s * 0.32, z);
+    m.rotation.set(Math.random() * 0.3, Math.random() * Math.PI, Math.random() * 0.3);
+    addMapObject(m);
+    litTargets.push({ mat, dark: darkRock, lit: litRock, emi: 0.15, pos: m.position.clone() });
+  });
+
+  // ---- 얽힌 뿌리(반쯤 묻힌 아치) ----
+  scatter(7, 3, cfg.radius, (x, z) => {
+    const s = 0.9 + Math.random() * 0.8;
+    const mat = new THREE.MeshStandardMaterial({ color: darkRoot.clone(), roughness: 0.95 });
+    const m = new THREE.Mesh(rootGeo, mat);
+    m.scale.setScalar(s);
+    m.position.set(x, 0.1, z);
+    m.rotation.set(Math.PI / 2 + (Math.random() - 0.5) * 0.3, Math.random() * Math.PI, 0);
+    addMapObject(m);
+    litTargets.push({ mat, dark: darkRoot, lit: litRoot, emi: 0.1, pos: m.position.clone() });
+  });
+
+  // ---- 엘프풍 등불 기둥(원형 배치) ----
+  const postCount = 6;
+  for (let i = 0; i < postCount; i++) {
+    const a = (i / postCount) * Math.PI * 2 + 0.35;
+    const r = cfg.radius * 0.8;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const ph = 2.0 + Math.random() * 0.6;
+
+    const pMat = new THREE.MeshStandardMaterial({ color: darkPost.clone(), roughness: 0.85 });
+    const post = new THREE.Mesh(postGeo, pMat);
+    post.scale.set(1, ph, 1);
+    post.position.set(x, ph / 2, z);
+    addMapObject(post);
+    litTargets.push({ mat: pMat, dark: darkPost, lit: litPost, emi: 0.12, pos: post.position.clone() });
+
+    const lMat = new THREE.MeshBasicMaterial({
+      color: accent.clone(), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const lantern = new THREE.Mesh(lanternGeo, lMat);
+    lantern.scale.setScalar(0.22);
+    lantern.position.set(x, ph + 0.16, z);
+    addMapObject(lantern);
+    glowTargets.push({ mat: lMat, max: 0.95, pos: lantern.position.clone() });
+  }
+
+  // ---- 엘프의 아치(관문) ----
+  {
+    const s = cfg.radius * 0.2;
+    const mat = new THREE.MeshStandardMaterial({ color: darkArch.clone(), roughness: 0.9, flatShading: true });
+    const arch = new THREE.Mesh(archGeo, mat);
+    arch.scale.setScalar(s);
+    arch.position.set(cfg.radius * 0.12, 0.02, cfg.radius * -0.42);
+    addMapObject(arch);
+    litTargets.push({ mat, dark: darkArch, lit: litArch, emi: 0.2, pos: arch.position.clone() });
+  }
+
+  // ---- 개울 ----
+  // 길게 뻗는 개울은 조각으로 나눈다 — 단일 메쉬면 중심이 반경에 들어오는 순간
+  // 맵 밖까지 통째로 밝아져 어둠이 깨진다(오브젝트별 조명은 머티리얼 단위이므로).
+  {
+    const baseX = cfg.radius * -0.2;
+    const len = cfg.radius * 1.35;
+    const segs = 12;
+    const segLen = len / segs;
+    const segGeo = new THREE.PlaneGeometry(2.4, segLen * 1.06);
+    const pathX = (z) => baseX + Math.sin(z * 0.16) * 2.6;
+    const streamMats = [];
+
+    for (let i = 0; i < segs; i++) {
+      const z = -len / 2 + segLen * (i + 0.5);
+      const x = pathX(z);
+      // 다음 지점을 향한 접선으로 조각을 정렬해 이어붙인다
+      const dz = 0.6;
+      const tangent = Math.atan2(pathX(z + dz) - x, dz);
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: darkStream.clone(), roughness: 0.25, metalness: 0.08,
+        transparent: true, opacity: 0.92,
+      });
+      const seg = new THREE.Mesh(segGeo, mat);
+      seg.rotation.x = -Math.PI / 2;
+      seg.rotation.z = -tangent;
+      seg.position.set(x, 0.035, z);
+      addMapObject(seg);
+      litTargets.push({ mat, dark: darkStream, lit: litStream, emi: 0.22, pos: seg.position.clone() });
+      streamMats.push(mat);
+    }
+
+    mapTickers.push((t) => {
+      const r = 0.22 + Math.sin(t * 0.7) * 0.04;
+      streamMats.forEach((m) => { m.roughness = r; });
+    });
+  }
+
+  // ---- 떠다니는 정령빛(파티클) ----
+  const n = 70;
+  const spGeo = new THREE.BufferGeometry();
+  const sp = new Float32Array(n * 3);
+  const spSeed = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * cfg.radius * 0.95;
+    sp[i * 3] = Math.cos(a) * r;
+    sp[i * 3 + 1] = 0.5 + Math.random() * 4.5;
+    sp[i * 3 + 2] = Math.sin(a) * r;
+    spSeed[i] = Math.random() * Math.PI * 2;
+  }
+  spGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
+  const spMat = new THREE.PointsMaterial({
+    color: accent.clone(), size: 0.32, transparent: true, opacity: 0.12,
+    blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true,
+  });
+  const sprites = new THREE.Points(spGeo, spMat);
+  addMapObject(sprites);
+
+  mapTickers.push((t, atmos) => {
+    sprites.rotation.y = t * 0.045;
+    spMat.opacity = 0.10 + atmos * 0.55;
+    const arr = spGeo.attributes.position.array;
+    for (let i = 0; i < n; i++) {
+      arr[i * 3 + 1] += Math.sin(t * 1.1 + spSeed[i]) * 0.003;
+      arr[i * 3] += Math.cos(t * 0.7 + spSeed[i]) * 0.002;
+    }
+    spGeo.attributes.position.needsUpdate = true;
+
+    mushroomCaps.forEach(({ mesh, base, seed }) => {
+      mesh.scale.setScalar(base * (1 + Math.sin(t * 1.6 + seed) * 0.08 * (0.3 + atmos)));
+    });
+  });
+}
+
+/* ---- 맵 3: 오로라 설원 ---- */
+function buildAuroraField(cfg) {
+  makeGround(cfg);
+  if (groundMat) { groundMat.roughness = 0.55; groundMat.metalness = 0.08; }
+
+  const ACCENT = 0xcfe6ff;
+  const groundDark = new THREE.Color(cfg.groundDark);
+  const groundLit = new THREE.Color(cfg.groundLit);
+
+  // 공유 지오메트리 (재질만 개별 생성 → 오브젝트별 개별 밝아짐 유지)
+  const hillGeo = new THREE.SphereGeometry(1, 14, 10);
+  const crystalGeo = new THREE.OctahedronGeometry(1, 0);
+  const domeGeo = new THREE.SphereGeometry(1, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.28, 1, 7);
+  const foliageGeo = new THREE.ConeGeometry(1, 1, 7);
+  const sparkleGeo = new THREE.IcosahedronGeometry(1, 0);
+
+  // 1. 얼어붙은 호수 (중심 근처는 비우고 한쪽으로 치우쳐 배치)
+  {
+    const lakeMat = new THREE.MeshStandardMaterial({ color: groundDark.clone(), roughness: 0.08, metalness: 0.35 });
+    // 단일 메쉬는 반경 경계를 넘어 통째로 밝아지므로 크기를 절제하고 발광도 낮춘다
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(cfg.radius * 0.19, 48), lakeMat);
+    lake.rotation.x = -Math.PI / 2;
+    lake.position.set(cfg.radius * 0.3, 0.015, -cfg.radius * 0.32);
+    addMapObject(lake);
+    litTargets.push({ mat: lakeMat, dark: groundDark, lit: new THREE.Color(ACCENT), emi: 0.22, pos: lake.position.clone() });
+  }
+
+  // 2. 눈 언덕
+  scatter(14, 5, cfg.radius * 1.05, (x, z) => {
+    const r = 1.4 + Math.random() * 3.6;
+    const mat = new THREE.MeshStandardMaterial({ color: groundDark.clone(), roughness: 0.75, flatShading: true });
+    const m = new THREE.Mesh(hillGeo, mat);
+    m.scale.set(r, r * 0.42, r);
+    m.position.set(x, -r * 0.2, z);
+    addMapObject(m);
+    litTargets.push({ mat, dark: groundDark, lit: groundLit, emi: 0.16, pos: m.position.clone() });
+  });
+
+  // 3. 얼음 결정/빙주
+  const crystalDark = new THREE.Color(0x101c30), crystalLit = new THREE.Color(ACCENT);
+  scatter(16, 6, cfg.radius * 1.0, (x, z) => {
+    const h = 2 + Math.random() * 5.5;
+    const mat = new THREE.MeshStandardMaterial({
+      color: crystalDark.clone(), roughness: 0.15, metalness: 0.12,
+      transparent: true, opacity: 0.88, flatShading: true,
+    });
+    const m = new THREE.Mesh(crystalGeo, mat);
+    m.scale.set(h * 0.22, h * 0.95, h * 0.22);
+    m.position.set(x, h * 0.42, z);
+    m.rotation.y = Math.random() * Math.PI;
+    addMapObject(m);
+    litTargets.push({ mat, dark: crystalDark, lit: crystalLit, emi: 0.45, pos: m.position.clone() });
+  });
+
+  // 4. 눈 덮인 침엽수
+  const trunkDark = new THREE.Color(0x120e0c), trunkLit = new THREE.Color(0x6b5c48);
+  const foliageDark = new THREE.Color(0x081018), foliageLit = new THREE.Color(0xdcebf5);
+  scatter(12, 4, cfg.radius * 0.95, (x, z) => {
+    const th = 2.6 + Math.random() * 3.2;
+    const tMat = new THREE.MeshStandardMaterial({ color: trunkDark.clone(), roughness: 0.9 });
+    const trunk = new THREE.Mesh(trunkGeo, tMat);
+    trunk.scale.set(1, th, 1);
+    trunk.position.set(x, th / 2, z);
+    addMapObject(trunk);
+    litTargets.push({ mat: tMat, dark: trunkDark, lit: trunkLit, emi: 0.1, pos: trunk.position.clone() });
+
+    for (let L = 0; L < 2; L++) {
+      const cr = (1.3 - L * 0.35) * (0.85 + Math.random() * 0.3);
+      const ch = 1.6 - L * 0.25;
+      const cMat = new THREE.MeshStandardMaterial({ color: foliageDark.clone(), roughness: 0.8, flatShading: true });
+      const cone = new THREE.Mesh(foliageGeo, cMat);
+      cone.scale.set(cr, ch, cr);
+      cone.position.set(x, th * 0.62 + L * 1.05, z);
+      cone.rotation.y = Math.random() * Math.PI;
+      addMapObject(cone);
+      litTargets.push({ mat: cMat, dark: foliageDark, lit: foliageLit, emi: 0.22, pos: cone.position.clone() });
+    }
+  });
+
+  // 5. 얼음 오두막(이글루) + 안쪽 랜턴 글로우
+  const iglooDark = new THREE.Color(0x0b121e), iglooLit = new THREE.Color(0xdbe9f6);
+  scatter(5, 8, cfg.radius * 0.85, (x, z) => {
+    const s = 1.6 + Math.random() * 0.8;
+    const mat = new THREE.MeshStandardMaterial({ color: iglooDark.clone(), roughness: 0.6, flatShading: true });
+    const dome = new THREE.Mesh(domeGeo, mat);
+    dome.scale.set(s, s * 0.85, s);
+    dome.position.set(x, 0.02, z);
+    addMapObject(dome);
+    litTargets.push({ mat, dark: iglooDark, lit: iglooLit, emi: 0.2, pos: dome.position.clone() });
+
+    const lanternMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(ACCENT), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(s * 0.18, 8, 8), lanternMat);
+    lantern.position.set(x, s * 0.35, z + s * 0.75);
+    addMapObject(lantern);
+    glowTargets.push({ mat: lanternMat, max: 0.85, pos: lantern.position.clone() });
+  });
+
+  // 6. 반짝이는 얼음 조각 (글로우 액센트)
+  scatter(14, 3, cfg.radius * 1.05, (x, z) => {
+    const s = 0.12 + Math.random() * 0.16;
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(ACCENT), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const m = new THREE.Mesh(sparkleGeo, mat);
+    m.scale.setScalar(s);
+    m.position.set(x, 0.2 + Math.random() * 1.6, z);
+    addMapObject(m);
+    glowTargets.push({ mat, max: 0.75 + Math.random() * 0.2, pos: m.position.clone() });
+  });
+
+  // 7. 오로라 커튼 — 하늘. 거리와 무관하므로 litTargets/glowTargets 미등록, atmos 로 직접 제어
+  const auroraTex = makeAuroraCurtainTexture();
+  const ribbons = [];
+  for (let k = 0; k < 4; k++) {
+    const w = cfg.radius * (1.6 + k * 0.3), h = 20 + k * 5;
+    const geo = new THREE.PlaneGeometry(w, h, 40, 6);
+    const posAttr = geo.attributes.position;
+    for (let i = 0; i < posAttr.count; i++) {
+      const px = posAttr.getX(i), py = posAttr.getY(i);
+      posAttr.setZ(i, Math.sin(px * 0.12 + k * 1.6) * 3.6 + Math.sin(py * 0.1 + k) * 1.2);
+    }
+    geo.computeVertexNormals();
+
+    const tex = auroraTex.clone();
+    tex.needsUpdate = true;
+    tex.offset.x = Math.random();
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: new THREE.Color().setHSL(0.38 + k * 0.05, 0.65, 0.55),
+      transparent: true, opacity: 0, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const rib = new THREE.Mesh(geo, mat);
+    rib.position.set(Math.sin(k * 1.4) * cfg.radius * 0.3, 24 + k * 5, -cfg.radius * (0.85 + k * 0.4));
+    rib.rotation.x = -0.14;
+    rib.rotation.z = Math.sin(k * 2.0) * 0.08;
+    addMapObject(rib);
+    ribbons.push({ rib, mat, tex, k });
+  }
+  mapTickers.push((t, atmos) => {
+    ribbons.forEach(({ rib, mat, tex, k }) => {
+      const wave = 0.5 + 0.5 * Math.sin(t * 0.45 + k * 1.8);
+      // 하늘 전체를 덮지 않도록 상한을 낮게 유지 (최대 약 0.3)
+      mat.opacity = (0.05 + atmos * 0.18) * (0.6 + 0.4 * wave);
+      tex.offset.x += 0.005 + k * 0.0012;
+      rib.position.x = Math.sin(t * 0.12 + k * 1.3) * cfg.radius * 0.2;
+      mat.color.setHSL((0.38 + k * 0.05 + t * 0.006) % 1, 0.6, 0.5 + atmos * 0.08);
+    });
+  });
+}
+
+/** 오로라 커튼용 세로 알파 그라디언트 + 세로 스트리크 텍스처 (하얀 사각형 뭉개짐 방지) */
+function makeAuroraCurtainTexture() {
+  const c = document.createElement("canvas");
+  c.width = 128; c.height = 256;
+  const ctx = c.getContext("2d");
+
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.00, "rgba(255,255,255,0)");
+  g.addColorStop(0.16, "rgba(255,255,255,0.28)");
+  g.addColorStop(0.52, "rgba(255,255,255,0.75)");
+  g.addColorStop(0.85, "rgba(255,255,255,0.16)");
+  g.addColorStop(1.00, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 256);
+
+  // 세로 스트리크로 깎아내 커튼 질감 부여
+  ctx.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 44; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${0.12 + Math.random() * 0.4})`;
+    ctx.fillRect(Math.random() * 128, 0, 0.6 + Math.random() * 2.4, 256);
+  }
+  ctx.globalCompositeOperation = "source-over";
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* ---- 맵 4: 수정 협곡 (최종 맵) ---- */
+function buildCrystalCanyon(cfg) {
+  makeGround(cfg);
+  if (groundMat) { groundMat.roughness = 0.4; groundMat.metalness = 0.12; }
+
+  const R = cfg.radius;
+
+  /* ---- 공유 지오메트리 (재사용) ---- */
+  const rockGeo = new THREE.IcosahedronGeometry(1, 0);
+  const crystalGeo = new THREE.ConeGeometry(1, 1, 6, 1);
+  crystalGeo.translate(0, 0.5, 0); // 바닥 피벗
+  const shardGeo = new THREE.OctahedronGeometry(1, 0);
+  const pillarGeo = new THREE.CylinderGeometry(0.62, 0.8, 1, 6);
+  pillarGeo.translate(0, 0.5, 0); // 바닥 피벗
+
+  /* ---- 협곡 암반 (각진 절벽) — 실루엣의 뼈대 ---- */
+  scatter(16, 9, R * 0.98, (x, z) => {
+    const h = 5 + Math.random() * 13;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x0e0a16, roughness: 0.92, metalness: 0.04, flatShading: true });
+    const m = new THREE.Mesh(rockGeo, mat);
+    m.position.set(x, h * 0.42, z);
+    m.scale.set(1.6 + Math.random() * 1.7, h, 1.6 + Math.random() * 1.7);
+    m.rotation.set(Math.random() * 0.2, Math.random() * Math.PI, Math.random() * 0.2);
+    addMapObject(m);
+    litTargets.push({ mat, dark: new THREE.Color(0x0e0a16), lit: new THREE.Color(0x6a5384), emi: 0.12, pos: m.position.clone() });
+  });
+
+  // 자잘한 낙석 잔해 — 바닥에 디테일
+  scatter(14, 4, R * 0.92, (x, z) => {
+    const s = 0.5 + Math.random() * 1.1;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x0d0912, roughness: 0.95, flatShading: true });
+    const m = new THREE.Mesh(rockGeo, mat);
+    m.position.set(x, s * 0.35, z);
+    m.scale.set(s, s * 0.7, s);
+    m.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+    addMapObject(m);
+    litTargets.push({ mat, dark: new THREE.Color(0x0d0912), lit: new THREE.Color(0x5f4a78), emi: 0.1, pos: m.position.clone() });
+  });
+
+  /* ---- 거대 수정 첨탑 — 빛을 머금고 강하게 발광 ---- */
+  const spirePulses = [];
+  scatter(9, 8, R * 0.9, (x, z, i) => {
+    const h = 6 + Math.random() * 13; // 최대 ≈ R*0.34, 화면을 가리지 않게
+    const hue = 0.76 + Math.random() * 0.08;
+    const dark = new THREE.Color().setHSL(hue, 0.5, 0.055);
+    const lit = new THREE.Color().setHSL(hue, 0.82, 0.72);
+    const mat = new THREE.MeshStandardMaterial({
+      color: dark.clone(), roughness: 0.15, metalness: 0.2,
+      transparent: true, opacity: 0.94, flatShading: true, emissiveIntensity: 1,
+    });
+    const m = new THREE.Mesh(crystalGeo, mat);
+    m.position.set(x, 0, z);
+    m.scale.set(1.3 + Math.random() * 1.1, h, 1.3 + Math.random() * 1.1);
+    m.rotation.y = Math.random() * Math.PI;
+    m.rotation.z = (Math.random() - 0.5) * 0.14;
+    addMapObject(m);
+    litTargets.push({ mat, dark, lit, emi: 0.7, pos: m.position.clone() });
+    spirePulses.push({ mat, seed: i * 1.7 });
+
+    // 밑동을 감싸는 작은 결정 무리
+    const cluster = 2 + (i % 2);
+    for (let k = 0; k < cluster; k++) {
+      const a = Math.random() * Math.PI * 2, rr = 0.9 + Math.random() * 1.4;
+      const sh = 1.2 + Math.random() * 2.4;
+      const cMat = new THREE.MeshStandardMaterial({
+        color: dark.clone(), roughness: 0.18, metalness: 0.2,
+        transparent: true, opacity: 0.92, flatShading: true,
+      });
+      const cm = new THREE.Mesh(crystalGeo, cMat);
+      cm.position.set(x + Math.cos(a) * rr, 0, z + Math.sin(a) * rr);
+      cm.scale.set(0.5 + Math.random() * 0.4, sh, 0.5 + Math.random() * 0.4);
+      cm.rotation.y = Math.random() * Math.PI;
+      addMapObject(cm);
+      litTargets.push({ mat: cMat, dark, lit, emi: 0.6, pos: cm.position.clone() });
+    }
+  });
+  mapTickers.push((t) => {
+    spirePulses.forEach(({ mat, seed }) => {
+      mat.emissiveIntensity = 0.82 + 0.18 * Math.sin(t * 0.8 + seed);
+    });
+  });
+
+  /* ---- 작은 지면 수정 (빈 공간 채우기, 중심부는 비움) ---- */
+  scatter(18, 11, R * 0.85, (x, z, i) => {
+    const h = 0.8 + Math.random() * 1.8;
+    const hue = 0.75 + Math.random() * 0.1;
+    const dark = new THREE.Color().setHSL(hue, 0.5, 0.05);
+    const lit = new THREE.Color().setHSL(hue, 0.75, 0.68);
+    const mat = new THREE.MeshStandardMaterial({
+      color: dark.clone(), roughness: 0.2, metalness: 0.15,
+      transparent: true, opacity: 0.92, flatShading: true,
+    });
+    const m = new THREE.Mesh(crystalGeo, mat);
+    m.position.set(x, 0, z);
+    m.scale.set(0.5 + Math.random() * 0.5, h, 0.5 + Math.random() * 0.5);
+    m.rotation.y = Math.random() * Math.PI;
+    m.rotation.z = (Math.random() - 0.5) * 0.5;
+    addMapObject(m);
+    litTargets.push({ mat, dark, lit, emi: 0.5, pos: m.position.clone() });
+  });
+
+  /* ---- 부유 수정 — 천천히 회전·부유하며 빛을 머금음 ---- */
+  const shards = [];
+  scatter(20, 6, R * 0.95, (x, z, i) => {
+    const s = 0.6 + Math.random() * 1.4;
+    const hue = 0.77 + Math.random() * 0.09;
+    const dark = new THREE.Color().setHSL(hue, 0.55, 0.05);
+    const lit = new THREE.Color().setHSL(hue, 0.85, 0.75);
+    const mat = new THREE.MeshStandardMaterial({
+      color: dark.clone(), roughness: 0.1, metalness: 0.25,
+      transparent: true, opacity: 0.9, flatShading: true,
+    });
+    const m = new THREE.Mesh(shardGeo, mat);
+    const baseY = 4 + Math.random() * 15;
+    m.position.set(x, baseY, z);
+    m.scale.setScalar(s);
+    addMapObject(m);
+    litTargets.push({ mat, dark, lit, emi: 0.65, pos: m.position.clone() });
+    shards.push({ m, baseY, seed: Math.random() * Math.PI * 2, spin: 0.15 + Math.random() * 0.35 });
+  });
+  mapTickers.push((t) => {
+    shards.forEach(({ m, baseY, seed, spin }) => {
+      m.position.y = baseY + Math.sin(t * 0.5 + seed) * 1.3;
+      m.rotation.y = t * spin;
+      m.rotation.x = Math.sin(t * 0.28 + seed) * 0.35;
+      m.rotation.z = Math.cos(t * 0.22 + seed) * 0.25;
+    });
+  });
+
+  /* ---- 고대 수정 아치 (유적) ---- */
+  function buildArch(cx, cz, faceAngle) {
+    const span = 3.4;
+    const h = 7.2 + Math.random() * 1.2;
+    const dark = new THREE.Color(0x0d0816), lit = new THREE.Color(0x9a7ec8);
+    const dirX = Math.cos(faceAngle + Math.PI / 2), dirZ = Math.sin(faceAngle + Math.PI / 2);
+    const tops = [];
+    [-1, 1].forEach((side) => {
+      const px = cx + dirX * span * side, pz = cz + dirZ * span * side;
+      const mat = new THREE.MeshStandardMaterial({ color: dark.clone(), roughness: 0.4, metalness: 0.25, flatShading: true });
+      const m = new THREE.Mesh(pillarGeo, mat);
+      m.position.set(px, 0, pz);
+      m.scale.set(1.15, h, 1.15);
+      addMapObject(m);
+      litTargets.push({ mat, dark, lit, emi: 0.35, pos: m.position.clone() });
+      tops.push(new THREE.Vector3(px, h, pz));
+    });
+    // 두 기둥을 잇는 아치 (베지어 곡선 튜브)
+    const mid = tops[0].clone().add(tops[1]).multiplyScalar(0.5);
+    mid.y += span * 0.85;
+    const curve = new THREE.QuadraticBezierCurve3(tops[0], mid, tops[1]);
+    const archMat = new THREE.MeshStandardMaterial({ color: dark.clone(), roughness: 0.35, metalness: 0.25, flatShading: true });
+    const archMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.55, 6, false), archMat);
+    addMapObject(archMesh);
+    litTargets.push({ mat: archMat, dark, lit, emi: 0.35, pos: mid.clone() });
+  }
+  buildArch(-R * 0.5, R * 0.18, 0.4);
+  buildArch(R * 0.42, -R * 0.35, 2.3);
+
+  /* ---- 중앙 제단 — 빛이 내려앉는 자리 (낮게, 비워둠) ---- */
+  const altarMat = new THREE.MeshStandardMaterial({ color: 0x0c0714, roughness: 0.5, metalness: 0.1, flatShading: true });
+  const altar = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.9, 0.55, 8), altarMat);
+  altar.position.set(0, 0.28, 0);
+  addMapObject(altar);
+  litTargets.push({ mat: altarMat, dark: new THREE.Color(0x0c0714), lit: new THREE.Color(0x9a7ec4), emi: 0.28, pos: altar.position.clone() });
+
+  const coreMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0xe8b8ff), transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 12), coreMat);
+  core.position.set(0, 0.9, 0);
+  addMapObject(core);
+  glowTargets.push({ mat: coreMat, max: 0.55, pos: core.position.clone() });
+  mapTickers.push((t) => {
+    const s = 1 + Math.sin(t * 1.6) * 0.12;
+    core.scale.setScalar(s);
+  });
+
+  /* ---- 지면 수정맥 — 중심에서 뻗어나가는 발광 균열 ---- */
+  // 중심에서 맵 끝까지 뻗는 맥이므로 반드시 조각으로 나눈다 —
+  // 단일 튜브면 반경 밖 구간까지 함께 발광해 어둠이 깨진다.
+  const veinMats = [];
+  for (let i = 0; i < 9; i++) {
+    const angle = (i / 9) * Math.PI * 2 + Math.random() * 0.3;
+    const knots = 5;
+    const pts = [];
+    for (let s = 0; s <= knots; s++) {
+      const t = s / knots;
+      const rr = THREE.MathUtils.lerp(4.5, R * 0.99, t) + (Math.random() - 0.5) * 3;
+      const aa = angle + (Math.random() - 0.5) * 0.3 * (1 - t * 0.4);
+      pts.push(new THREE.Vector3(Math.cos(aa) * rr, 0.05 + Math.random() * 0.1, Math.sin(aa) * rr));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const hue = 0.76 + Math.random() * 0.08;
+    const radius = 0.13 + Math.random() * 0.08;
+    const chunks = 7;
+    for (let c = 0; c < chunks; c++) {
+      const t0 = c / chunks, t1 = (c + 1) / chunks;
+      const sub = [];
+      const steps = 5;
+      for (let s = 0; s <= steps; s++) sub.push(curve.getPoint(t0 + (t1 - t0) * (s / steps)));
+      const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sub), 6, radius, 6, false);
+      const mat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color().setHSL(hue, 0.9, 0.7),
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      addMapObject(mesh);
+      glowTargets.push({ mat, max: 0.85, pos: curve.getPoint((t0 + t1) / 2).clone() });
+      veinMats.push({ mat, seed: i * 1.3 + c * 0.4 });
+    }
+  }
+  mapTickers.push((t) => {
+    veinMats.forEach(({ mat, seed }) => {
+      mat.opacity *= 0.7 + 0.3 * Math.sin(t * 1.7 + seed);
+    });
+  });
+}
+
+/* =========================================================
+   5.5 버프 아이템 — 맵에 흩어져 있고, 빛이 지나가면 줍는다
+   ========================================================= */
+let buffItems = [];       // { type, x, z, mesh, mat, taken, seed }
+let buffObjects = [];     // dispose 대상 (맵 오브젝트와 별도 관리)
+
+function spawnBuffItems(cfg) {
+  buffItems = [];
+  const keys = Object.keys(BUFF_TYPES);
+  const count = Math.round(10 + cfg.radius / 9);   // 맵이 클수록 더 많이
+
+  // 종류별로 형태를 달리해 멀리서도 무슨 버프인지 알아보게 한다
+  const geos = {
+    cone: new THREE.ConeGeometry(0.8, 1.9, 5),
+    sphere: new THREE.SphereGeometry(0.95, 14, 10),
+    octa: new THREE.OctahedronGeometry(1.05, 0),
+    torus: new THREE.TorusGeometry(0.8, 0.28, 8, 18),
+  };
+  for (let i = 0; i < count; i++) {
+    const type = keys[i % keys.length];
+    const def = BUFF_TYPES[type];
+    const geo = geos[def.shape];
+    // 중심에서 조금 떨어진 곳부터, 원 안에 고르게
+    const a = Math.random() * Math.PI * 2;
+    const r = cfg.radius * (0.12 + 0.85 * Math.sqrt(Math.random()));
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(def.color), transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, 1.5, z);
+    mesh.scale.setScalar(0.9);
+    scene.add(mesh);
+    buffObjects.push(mesh);
+    buffItems.push({ type, x, z, mesh, mat, taken: false, seed: Math.random() * 6.28 });
+  }
+}
+
+function disposeBuffItems() {
+  buffObjects.forEach((o) => {
+    scene.remove(o);
+    o.geometry?.dispose?.();
+    o.material?.dispose?.();
+  });
+  buffObjects = [];
+  buffItems = [];
+}
+
+function applyBuff(type) {
+  const def = BUFF_TYPES[type];
+  if (type === "time") {
+    bonusTime += 3.0;                    // 즉시 지속시간 연장
+  } else {
+    activeBuffs[type] = def.dur;         // 갱신(중첩 대신 시간 리셋)
+  }
+  AudioSys.sfx.pickup();
+  spawnBuffPop(def);
+}
+
+/** 버프 획득/소멸 갱신. 빛이 켜져 있을 때만 줍는다 */
+function updateBuffs(delta, litR) {
+  Object.keys(activeBuffs).forEach((k) => {
+    activeBuffs[k] -= delta;
+    if (activeBuffs[k] <= 0) delete activeBuffs[k];
+  });
+
+  const pickRange = Math.max(2.2, litR * 0.22);
+  buffItems.forEach((it) => {
+    // 조명 반경 안에 들어오면 모습을 드러내고, 가까이 닿으면 획득
+    const d = Math.hypot(it.x - lightXZ.x, it.z - lightXZ.z);
+    if (it.taken) {
+      it.mat.opacity = Math.max(0, it.mat.opacity - delta * 2.2);
+      return;
+    }
+    const visible = power > 0.05 ? 1 - smoothstep(litR * 0.8, litR * 1.35, d) : 0;
+    it.mat.opacity = 0.25 + 0.75 * visible;
+    it.mesh.position.y = 1.5 + Math.sin(gameTime * 1.8 + it.seed) * 0.35;
+    it.mesh.rotation.y = gameTime * 1.1 + it.seed;
+    it.mesh.scale.setScalar(0.9 + Math.sin(gameTime * 3 + it.seed) * 0.08);
+
+    if (power > 0.05 && d < pickRange) {
+      it.taken = true;
+      applyBuff(it.type);
+    }
+  });
+}
+
+/* ---- 맵 로딩/해제 ---- */
+function disposeCurrentMap() {
+  mapObjects.forEach((o) => {
+    scene.remove(o);
+    o.geometry?.dispose?.();
+    if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
+    else o.material?.dispose?.();
+  });
+  mapObjects = []; litTargets = []; glowTargets = []; mapTickers = [];
+  groundMat = null; groundLitMat = null; groundLitMesh = null;
+  coverTex?.dispose?.();
+  coverTex = null; coverTexData = null;
+  disposeBuffItems();
+}
+
+function loadMap(index) {
+  disposeCurrentMap();
+  currentMap = index;
+  const cfg = MAPS[index];
+  ensureGrid(index);          // 격자를 먼저 준비 (makeGround 가 텍스처를 물린다)
+  cfg.build(cfg);
+  spawnBuffItems(cfg);
+  syncCoverTexture(index);    // 이전 판까지 밝혀 둔 영역을 즉시 반영
+
+  scene.background = new THREE.Color(cfg.skyDark);
+  scene.fog = new THREE.Fog(cfg.skyDark, 5, cfg.radius * 1.3);
+
+  flareLight.color.set(cfg.lightColor);
+  flareMat.color.set(cfg.flareColor);
+  moteMat.color.set(cfg.moteColor);
+  rayMat.color.set(cfg.flareColor);
+  ringMat.color.set(cfg.moteColor);
+  innerRingMat.color.set(cfg.moteColor);
+
+  hudMapName.textContent = cfg.name;
+  AudioSys.setMap(index);   // 맵마다 음계가 바뀐다
+
+  power = 0;
+  lightXZ.x = 0; lightXZ.z = 0;
+  litMemory.clear();
+  camReady = false;
+  applyVisuals(0, coverageOf(index));
+  updateHUD();
+  drawMinimap();
+}
+
+/* =========================================================
+   6. UI
+   ========================================================= */
+const $ = (id) => document.getElementById(id);
+const roundVal = $("roundVal"), totalVal = $("totalVal");
+const timerFill = $("timerFill"), timerText = $("timerText");
+const coverFill = $("coverFill"), coverText = $("coverText");
+const hudMapName = $("hudMapName");
+const introPanel = $("introPanel"), resultPanel = $("resultPanel");
+const resultTitle = $("resultTitle"), resultRound = $("resultRound");
+const resultCover = $("resultCover"), resultTotal = $("resultTotal");
+const shopRows = $("shopRows"), toastWrap = $("toastWrap"), popLayer = $("popLayer");
+const mapTitle = $("mapTitle"), mapDesc = $("mapDesc");
+const mapProgFill = $("mapProgFill"), mapProgText = $("mapProgText");
+const mapPrev = $("mapPrev"), mapNext = $("mapNext");
+const resultNew = $("resultNew");
+const buffLegend = $("buffLegend"), buffTimers = $("buffTimers");
+const minimap = $("minimap"), miniCtx = minimap.getContext("2d");
+
+function updateHUD() {
+  roundVal.textContent = Math.floor(roundCurrency);
+  totalVal.textContent = Math.floor(currencyTotal);
+}
+
+/** 버프 범례 — 무슨 아이템이 무슨 효과인지 항상 보이게 (1회 생성) */
+function buildBuffLegend() {
+  buffLegend.innerHTML = Object.keys(BUFF_TYPES).map((k) => {
+    const d = BUFF_TYPES[k];
+    const col = "#" + new THREE.Color(d.color).getHexString();
+    return `<div class="legendRow"><b style="color:${col}">${d.icon}</b>` +
+           `<span class="lgName" style="color:${col}">${d.label}</span>` +
+           `<span>${d.effect}</span></div>`;
+  }).join("");
+}
+
+/** 적용 중인 버프 — 남은 시간 게이지를 화면 상단에 크게 표시 */
+let buffTimerSig = "";
+function renderBuffHUD() {
+  const keys = Object.keys(activeBuffs);
+  const sig = keys.join(",") + "|" + (bonusTime > 0 ? "t" : "");
+  if (sig !== buffTimerSig) {
+    // 구성이 바뀔 때만 DOM 을 다시 만들고, 평소에는 숫자/게이지만 갱신한다
+    buffTimerSig = sig;
+    buffTimers.innerHTML = keys.map((k) => {
+      const d = BUFF_TYPES[k];
+      const col = "#" + new THREE.Color(d.color).getHexString();
+      return `<div class="buffTimer" data-k="${k}" style="color:${col}">` +
+             `<div class="bt1"><span class="btIcon">${d.icon}</span><span>${d.label}</span>` +
+             `<span class="btSec">0.0s</span></div>` +
+             `<div class="btEff">${d.effect}</div>` +
+             `<div class="btBar"><i></i></div></div>`;
+    }).join("") + (bonusTime > 0
+      ? `<div class="buffTimer" data-k="__time" style="color:#ffa8e0">` +
+        `<div class="bt1"><span class="btIcon">⏱</span><span>연장</span>` +
+        `<span class="btSec">+${bonusTime.toFixed(1)}s</span></div>` +
+        `<div class="btEff">이번 판 지속시간 증가</div></div>`
+      : "");
+  }
+  keys.forEach((k) => {
+    const el = buffTimers.querySelector(`[data-k="${k}"]`);
+    if (!el) return;
+    const d = BUFF_TYPES[k];
+    el.querySelector(".btSec").textContent = activeBuffs[k].toFixed(1) + "s";
+    el.querySelector(".btBar > i").style.width = Math.max(0, (activeBuffs[k] / d.dur) * 100) + "%";
+  });
+  if (bonusTime > 0) {
+    const el = buffTimers.querySelector('[data-k="__time"]');
+    if (el) el.querySelector(".btSec").textContent = "+" + bonusTime.toFixed(1) + "s";
+  }
+}
+
+/** 미니맵 — 누적 렌더 격자를 그대로 그려 진행도를 한눈에 보여준다 */
+function drawMinimap() {
+  const W = minimap.width, H = minimap.height;
+  const st = mapState[currentMap];
+  const cfg = MAPS[currentMap];
+  miniCtx.clearRect(0, 0, W, H);
+
+  // 맵 원
+  miniCtx.fillStyle = "rgba(255,255,255,0.05)";
+  miniCtx.beginPath();
+  miniCtx.arc(W / 2, H / 2, W / 2 - 2, 0, Math.PI * 2);
+  miniCtx.fill();
+
+  if (st.grid) {
+    // 격자를 블록 단위로 축약해 그린다 (160 → 80 블록)
+    const step = 2, px = W / (GRID / step);
+    const lit = new THREE.Color(cfg.groundLit);
+    const cr = `${Math.round(lit.r * 255)},${Math.round(lit.g * 255)},${Math.round(lit.b * 255)}`;
+    for (let gy = 0; gy < GRID; gy += step) {
+      for (let gx = 0; gx < GRID; gx += step) {
+        const v = st.grid[gy * GRID + gx];
+        if (v < 40) continue;
+        miniCtx.fillStyle = `rgba(${cr},${(v / 255) * 0.85})`;
+        miniCtx.fillRect((gx / step) * px, (gy / step) * px, px + 0.5, px + 0.5);
+      }
+    }
+  }
+
+  const toMini = (wx, wz) => [
+    W / 2 + (wx / cfg.radius) * (W / 2 - 2),
+    H / 2 + (wz / cfg.radius) * (H / 2 - 2),
+  ];
+
+  // 아직 줍지 않은 버프 (발견 여부와 무관하게 위치를 알려줘 목표를 만든다)
+  buffItems.forEach((it) => {
+    if (it.taken) return;
+    const [mx, my] = toMini(it.x, it.z);
+    miniCtx.fillStyle = "#" + new THREE.Color(BUFF_TYPES[it.type].color).getHexString();
+    miniCtx.fillRect(mx - 1.5, my - 1.5, 3, 3);
+  });
+
+  // 현재 빛 위치
+  const [lx, ly] = toMini(lightXZ.x, lightXZ.z);
+  miniCtx.beginPath();
+  miniCtx.arc(lx, ly, 3.2, 0, Math.PI * 2);
+  miniCtx.fillStyle = "#fff6d8";
+  miniCtx.fill();
+}
+
+/* =========================================================
+   6.5 저장 / 불러오기 (localStorage) + 개발자 패널
+   ========================================================= */
+const SAVE_KEY = "sarajin-taeyang-v1";
+
+/** 격자를 1비트로 눌러 base64 로 저장 (칸당 1비트 → 맵당 3.2KB) */
+function packGrid(grid) {
+  const bytes = new Uint8Array(Math.ceil(GRID * GRID / 8));
+  for (let i = 0; i < GRID * GRID; i++) {
+    if (grid[i] >= CELL_LIT) bytes[i >> 3] |= 1 << (i & 7);
+  }
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+
+function unpackGrid(b64, st) {
+  const s = atob(b64);
+  st.grid = new Uint8Array(GRID * GRID);
+  let lit = 0;
+  for (let i = 0; i < GRID * GRID; i++) {
+    if ((s.charCodeAt(i >> 3) >> (i & 7)) & 1) { st.grid[i] = 255; lit++; }
+  }
+  st.lit = lit;
+}
+
+function saveGame() {
+  try {
+    const data = {
+      v: 1,
+      currency: Math.floor(currencyTotal),
+      levels: Object.fromEntries(Object.keys(stats).map((k) => [k, stats[k].level])),
+      currentMap,
+      audio: AudioSys.isEnabled(),
+      vol: AudioSys.getVolumes(),
+      maps: mapState.map((st) => ({
+        best: +st.best.toFixed(5),
+        cleared: st.cleared,
+        unlocked: st.unlocked,
+        grid: st.grid ? packGrid(st.grid) : null,
+      })),
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (e) { /* 저장 불가 환경에서도 게임은 계속된다 */ }
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const d = JSON.parse(raw);
+    if (!d || d.v !== 1) return false;
+
+    currencyTotal = d.currency || 0;
+    Object.keys(stats).forEach((k) => {
+      if (d.levels && Number.isFinite(d.levels[k])) stats[k].level = d.levels[k];
+    });
+    (d.maps || []).forEach((m, i) => {
+      if (!mapState[i] || !m) return;
+      const st = ensureGrid(i);
+      st.best = m.best || 0;
+      st.cleared = !!m.cleared;
+      st.unlocked = i === 0 ? true : !!m.unlocked;
+      if (m.grid) { const total = st.total; unpackGrid(m.grid, st); st.total = total; }
+    });
+    if (Number.isFinite(d.currentMap) && mapState[d.currentMap]?.unlocked) {
+      currentMap = d.currentMap;
+      pickerIndex = d.currentMap;
+    }
+    if (d.vol) {
+      const m = Number.isFinite(d.vol.music) ? d.vol.music : 1;
+      const s = Number.isFinite(d.vol.sfx) ? d.vol.sfx : 1;
+      AudioSys.setVolumes(m, s);
+      volMusic.value = Math.round(m * 100);
+      volSfx.value = Math.round(s * 100);
+      volMusicVal.textContent = volMusic.value + "%";
+      volSfxVal.textContent = volSfx.value + "%";
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+function resetSave() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  Object.keys(stats).forEach((k) => { stats[k].level = 0; });
+  currencyTotal = 0;
+  mapState.forEach((st, i) => {
+    st.best = 0; st.cleared = false; st.unlocked = i === 0;
+    st.grid = null; st.lit = 0; st.total = 0;
+  });
+  activeBuffs = {}; bonusTime = 0; roundCurrency = 0; roundNewCells = 0;
+  phase = "ready";
+  currentMap = 0; pickerIndex = 0;
+  loadMap(0);
+  buildShopRows();
+  renderMapPicker();
+  updateHUD();
+  resultPanel.hidden = true;
+  introPanel.hidden = false;
+}
+
+/** 개발자 편의: 이 맵을 목표 비율까지 즉시 칠한다 */
+function devPaint(frac) {
+  const st = ensureGrid(currentMap);
+  const half = (GRID - 1) / 2;
+  const want = Math.floor(st.total * frac);
+  // 중심에서 바깥으로 나선처럼 채워 자연스러운 모습이 되게 한다
+  const cells = [];
+  for (let gy = 0; gy < GRID; gy++) {
+    for (let gx = 0; gx < GRID; gx++) {
+      const nx = (gx - half) / half, ny = (gy - half) / half;
+      const d2 = nx * nx + ny * ny;
+      if (d2 <= 1) cells.push([d2, gy * GRID + gx]);
+    }
+  }
+  cells.sort((a, b) => a[0] - b[0]);
+  st.lit = 0;
+  st.grid.fill(0);
+  for (let i = 0; i < cells.length; i++) {
+    if (i < want) { st.grid[cells[i][1]] = 255; st.lit++; }
+  }
+  st.best = Math.max(st.best, coverageOf(currentMap));
+  syncCoverTexture(currentMap);
+  drawMinimap();
+}
+
+/* =========================================================
+   6.6 설정 · 일시정지
+   ========================================================= */
+const setPanel = $("setPanel"), setBtn = $("setBtn");
+const volMusic = $("volMusic"), volSfx = $("volSfx");
+const volMusicVal = $("volMusicVal"), volSfxVal = $("volSfxVal");
+
+function applyVolumeUI(save) {
+  const m = volMusic.value / 100, s = volSfx.value / 100;
+  volMusicVal.textContent = volMusic.value + "%";
+  volSfxVal.textContent = volSfx.value + "%";
+  AudioSys.setVolumes(m, s);
+  if (save) saveGame();
+}
+setBtn.addEventListener("click", () => {
+  AudioSys.ensure();
+  setPanel.hidden = !setPanel.hidden;
+});
+[volMusic, volSfx].forEach((el) => {
+  el.addEventListener("input", () => applyVolumeUI(false));
+  el.addEventListener("change", () => applyVolumeUI(true));
+});
+
+/* ---------- 일시정지 ---------- */
+const pausePanel = $("pausePanel"), pauseBtn = $("pauseBtn");
+const pauseMap = $("pauseMap"), pauseCover = $("pauseCover"), pauseEarned = $("pauseEarned");
+let paused = false;
+
+const isLive = () => phase === "rising" || phase === "holding" || phase === "fading";
+
+function setPaused(on) {
+  if (on === paused) return;
+  if (on && !isLive()) return;        // 라운드 중에만 의미가 있다
+  paused = on;
+  keys.clear();                       // 재개 시 빛이 갑자기 흐르지 않게
+  pauseBtn.textContent = paused ? "▶" : "⏸";
+  if (paused) {
+    pauseMap.textContent = MAPS[currentMap].name;
+    pauseCover.textContent = (coverageOf(currentMap) * 100).toFixed(1) + "%";
+    pauseEarned.textContent = Math.floor(roundCurrency).toLocaleString();
+  }
+  pausePanel.hidden = !paused;
+}
+
+pauseBtn.addEventListener("click", () => {
+  AudioSys.ensure();
+  setPaused(!paused);
+});
+$("resumeBtn").addEventListener("click", () => setPaused(false));
+
+// 이번 판을 포기하고 곧바로 새 판을 시작 (이미 칠한 지면은 남는다)
+$("pauseRestartBtn").addEventListener("click", () => {
+  setPaused(false);
+  abandonRound();
+  launch();
+});
+
+// 판을 정산하고 메뉴(상점·맵 선택)로 — 지금까지 모은 빛은 그대로 받는다
+$("pauseQuitBtn").addEventListener("click", () => {
+  setPaused(false);
+  power = 0;
+  applyVisuals(0, coverageOf(currentMap));
+  endRound();
+});
+
+/** 라운드를 보상 없이 중단하고 대기 상태로 되돌린다 */
+function abandonRound() {
+  phase = "ready";
+  power = 0;
+  roundCurrency = 0;
+  roundNewCells = 0;
+  activeBuffs = {};
+  bonusTime = 0;
+  litMemory.clear();
+  resultPanel.hidden = true;
+  introPanel.hidden = false;
+  applyVisuals(0, coverageOf(currentMap));
+  updateHUD();
+}
+
+const devPanel = $("devPanel"), devBtn = $("devBtn");
+devBtn.addEventListener("click", () => { devPanel.hidden = !devPanel.hidden; });
+
+devPanel.addEventListener("click", (e) => {
+  const act = e.target?.dataset?.dev;
+  if (!act) return;
+  if (act === "money") { currencyTotal += 2000; }
+  else if (act === "stats") { Object.keys(stats).forEach((k) => { stats[k].level += 3; }); }
+  else if (act === "unlock") { mapState.forEach((st) => { st.unlocked = true; }); }
+  else if (act === "paint") { devPaint(CLEAR_AT + 0.005); }
+  else if (act === "wipeMap") {
+    const st = ensureGrid(currentMap);
+    st.grid.fill(0); st.lit = 0; st.best = 0; st.cleared = false;
+    syncCoverTexture(currentMap); drawMinimap();
+  }
+  else if (act === "reset") { resetSave(); saveGame(); return; }
+
+  buildShopRows();
+  renderMapPicker();
+  updateHUD();
+  saveGame();
+});
+
+function buildShopRows() {
+  shopRows.innerHTML = "";
+  Object.keys(stats).forEach((key) => {
+    const s = stats[key];
+    const cost = costOf(key);
+    const row = document.createElement("div");
+    row.className = "shopRow";
+    row.innerHTML =
+      `<span class="name">${s.label}</span>` +
+      `<span class="stat">${eff(key).toFixed(key === "height" || key === "duration" ? 1 : 2)}${s.unit}</span>` +
+      `<span class="lvl">Lv.${s.level}</span>` +
+      `<button data-key="${key}" ${currencyTotal < cost ? "disabled" : ""}>${cost} 강화</button>`;
+    shopRows.appendChild(row);
+  });
+  shopRows.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.key, cost = costOf(key);
+      if (currencyTotal < cost) return;
+      AudioSys.sfx.upgrade();
+      currencyTotal -= cost;
+      stats[key].level += 1;
+      buildShopRows();
+      refreshResultTexts();
+      updateHUD();
+      saveGame();
+      applyVisuals(power, coverageOf(currentMap));  // 미리보기 즉시 반영
+    });
+  });
+}
+
+function refreshResultTexts() {
+  resultTotal.textContent = Math.floor(currencyTotal);
+  renderMapPicker();
+}
+
+function renderMapPicker() {
+  const cfg = MAPS[pickerIndex], st = mapState[pickerIndex];
+  const locked = !st.unlocked;
+  mapTitle.textContent = cfg.name;
+  mapTitle.className = locked ? "locked" : "";
+  mapDesc.innerHTML = locked
+    ? `<span class="lockTag">🔒 이전 맵을 ${Math.round(CLEAR_AT * 100)}% 밝히면 열립니다</span>`
+    : cfg.desc + (st.cleared ? ` <span class="clearedTag">✔ 클리어</span>` : "") +
+      (pickerIndex === currentMap ? "" : ` <span style="color:#7f9ec9">· 선택하면 이동</span>`);
+
+  const pct = Math.min(100, st.best * 100);
+  mapProgFill.style.width = pct + "%";
+  mapProgText.textContent = locked
+    ? "맵 반경 " + cfg.radius + " · 잠금"
+    : `최고 렌더율 ${pct.toFixed(1)}% · 맵 반경 ${cfg.radius}`;
+
+  mapPrev.disabled = pickerIndex === 0;
+  mapNext.disabled = pickerIndex === MAPS.length - 1;
+}
+
+function movePicker(dir) {
+  const next = pickerIndex + dir;
+  if (next < 0 || next >= MAPS.length) return;
+  pickerIndex = next;
+  AudioSys.sfx.click();
+  // 잠금 해제된 맵이면 즉시 이동(라운드 대기 상태에서만 호출됨)
+  if (mapState[pickerIndex].unlocked && pickerIndex !== currentMap) loadMap(pickerIndex);
+  renderMapPicker();
+}
+
+mapPrev.addEventListener("click", () => { if (phase === "ended") movePicker(-1); });
+mapNext.addEventListener("click", () => { if (phase === "ended") movePicker(1); });
+
+function toast(title, sub) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.innerHTML = title + (sub ? `<small>${sub}</small>` : "");
+  toastWrap.appendChild(el);
+  setTimeout(() => {
+    el.classList.add("out");
+    setTimeout(() => el.remove(), 520);
+  }, 2600);
+}
+
+/* ---------- "+N" 획득 팝업 ---------- */
+const projV = new THREE.Vector3();
+function spawnGainPop(amount) {
+  if (amount < 1) return;
+  AudioSys.sfx.spark(amount);
+  projV.set(0, flareMesh.position.y * 0.42, 0).project(camera);
+  const x = (projV.x * 0.5 + 0.5) * innerWidth + (Math.random() - 0.5) * 90;
+  const y = (-projV.y * 0.5 + 0.5) * innerHeight + (Math.random() - 0.5) * 40;
+
+  const el = document.createElement("div");
+  el.className = "gainPop";
+  el.textContent = "+" + Math.floor(amount);
+  el.style.left = x + "px";
+  el.style.top = y + "px";
+  popLayer.appendChild(el);
+
+  const dur = 900 + Math.random() * 300;
+  el.animate(
+    [
+      { transform: "translate(-50%,-50%) scale(0.85)", opacity: 0 },
+      { transform: "translate(-50%,-70%) scale(1.05)", opacity: 1, offset: 0.22 },
+      { transform: "translate(-50%,-150%) scale(0.95)", opacity: 0 },
+    ],
+    { duration: dur, easing: "ease-out" }
+  ).onfinish = () => el.remove();
+}
+
+/** 버프 획득 표시 — 빛 위치에 라벨이 떠오른다 */
+function spawnBuffPop(def) {
+  projV.set(lightXZ.x, flareMesh.position.y * 0.5, lightXZ.z).project(camera);
+  const x = (projV.x * 0.5 + 0.5) * innerWidth;
+  const y = (-projV.y * 0.5 + 0.5) * innerHeight;
+  const el = document.createElement("div");
+  el.className = "gainPop";
+  el.textContent = `${def.icon} ${def.label}`;
+  el.style.left = x + "px";
+  el.style.top = y + "px";
+  el.style.color = "#" + new THREE.Color(def.color).getHexString();
+  popLayer.appendChild(el);
+  el.animate(
+    [
+      { transform: "translate(-50%,-50%) scale(0.8)", opacity: 0 },
+      { transform: "translate(-50%,-110%) scale(1.15)", opacity: 1, offset: 0.3 },
+      { transform: "translate(-50%,-210%) scale(1)", opacity: 0 },
+    ],
+    { duration: 1100, easing: "ease-out" }
+  ).onfinish = () => el.remove();
+}
+
+/* =========================================================
+   7. 라운드 제어
+   ========================================================= */
+const clock = new THREE.Clock();
+clock.start();
+
+function launch() {
+  if (phase !== "ready") return;
+  AudioSys.sfx.launch();
+  phase = "rising";
+  phaseTime = 0;
+  roundCurrency = 0;
+  roundNewCells = 0;
+  popAccum = 0; popTimer = 0;
+  bonusTime = 0;
+  activeBuffs = {};
+  litMemory.clear();          // 이 판에서 드러낸 기억은 새로 시작
+  introPanel.hidden = true;
+  resultPanel.hidden = true;
+  for (let i = 0; i < MOTE_MAX; i++) spawnMote(i, lightRadius(), eff("height"));
+}
+
+function endRound() {
+  phase = "ended";
+  AudioSys.sfx.roundEnd();
+  currencyTotal += roundCurrency;
+
+  const st = mapState[currentMap];
+  const cov = coverageOf(currentMap);
+  st.best = Math.max(st.best, cov);
+
+  resultTitle.textContent = "빛이 스러졌습니다";
+  resultRound.textContent = Math.floor(roundCurrency);
+  resultCover.textContent = (cov * 100).toFixed(1) + "%";
+  resultNew.textContent = roundNewCells.toLocaleString();
+
+  pickerIndex = currentMap;
+  buildShopRows();
+  refreshResultTexts();
+  resultPanel.hidden = false;
+  updateHUD();
+  saveGame();
+}
+
+function restart() {
+  if (phase !== "ended") return;   // 더블클릭/연타 방어
+  AudioSys.sfx.click();
+  phase = "ready";
+  power = 0;
+  roundCurrency = 0;
+  activeBuffs = {};
+  bonusTime = 0;
+  resultPanel.hidden = true;
+  introPanel.hidden = false;
+  applyVisuals(0, coverageOf(currentMap));
+  updateHUD();
+}
+
+$("launchBtn").addEventListener("click", launch);
+$("restartBtn").addEventListener("click", restart);
+
+// 브라우저 자동재생 정책 — 오디오는 첫 사용자 입력에서만 초기화할 수 있다.
+// 캡처 단계에서 먼저 붙여 같은 입력의 효과음이 소리 없이 사라지지 않게 한다.
+["pointerdown", "keydown"].forEach((ev) =>
+  addEventListener(ev, () => AudioSys.ensure(), { capture: true })
+);
+
+const muteBtn = $("muteBtn");
+muteBtn.addEventListener("click", () => {
+  const on = AudioSys.toggle();
+  muteBtn.textContent = on ? "🔊" : "🔇";
+  muteBtn.classList.toggle("off", !on);
+});
+
+addEventListener("keydown", (e) => {
+  if (e.code === "Escape") { e.preventDefault(); setPaused(!paused); return; }
+  if (paused) return;                                                // 정지 중엔 조작 차단
+  if (e.code === "Space") { e.preventDefault(); launch(); return; }
+  if (e.code === "F2") { e.preventDefault(); devPanel.hidden = !devPanel.hidden; return; }
+  if (MOVE_KEYS[e.code]) { e.preventDefault(); keys.add(e.code); }   // 방향키 스크롤 차단
+});
+addEventListener("keyup", (e) => { keys.delete(e.code); });
+// 창을 벗어나면 눌린 키가 남아 빛이 계속 흐르는 것을 막는다
+addEventListener("blur", () => keys.clear());
+
+addEventListener("pointerdown", (e) => {
+  if (paused) return;
+  if (e.target === renderer.domElement) launch();
+});
+
+/* =========================================================
+   8. 시각 연출 (power 단일 소스 → 모든 표현 파생)
+   ========================================================= */
+const cSky = new THREE.Color(), cGround = new THREE.Color(), cLit = new THREE.Color();
+let atmosLevel = 0;   // 실제로 밝혀진 정도(power × 렌더율) — 대기·액센트 연출 공통 기준
+const litMemory = new Map();   // litTargets 인덱스 → 이 판에서 도달한 최대 밝아짐
+const camTarget = new THREE.Vector3(), lookTarget = new THREE.Vector3();
+let camReady = false;
+
+/** GLSL smoothstep 과 동일: e0 이하 0, e1 이상 1, 사이는 완만하게 */
+function smoothstep(e0, e1, x) {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0 || 1e-6)));
+  return t * t * (3 - 2 * t);
+}
+
+function applyVisuals(p, coverage) {
+  const cfg = MAPS[currentMap];
+  const R = lightRadius();
+  const lightY = eff("height");
+  const b = eff("brightness");
+
+  // 빛 구체
+  flareMesh.position.y = flareMesh.position.y;  // 위치는 updateGame에서 갱신
+  // 맵이 커지면 카메라도 멀어지므로 구체를 함께 키워 존재감을 유지
+  const flareScale = 1 + cfg.radius / 130;
+  flareMesh.scale.setScalar((0.55 + eff("size") * 0.7 * p) * flareScale);
+  flareMat.opacity = p > 0 ? Math.min(1, 0.25 + p) : 0;
+
+  // 조명 — 도달 거리를 "지면에서 litR 까지"와 정확히 맞춘다.
+  // (여기가 넓으면 어둡게 두려던 바깥까지 물리적으로 밝아져 어둠이 깨진다)
+  flareLight.position.copy(flareMesh.position);
+  flareLight.intensity = b * 2.6 * p;
+  flareLight.distance = Math.max(1, Math.hypot(R * p, lightY) * 1.02);
+
+  // 조명 반경 — 이 원 안쪽만 세상이 드러난다
+  const litR = Math.max(0.001, R * p);
+
+  // 밝기 ray — 조명 반경을 넘지 않게
+  rays.position.copy(flareMesh.position);
+  const rayLen = Math.hypot(litR, lightY) * 0.55 + b * 0.3;
+  rays.scale.setScalar(Math.max(0.001, rayLen));
+  rays.rotation.y += 0.0015;
+  rayMat.opacity = 0.07 * p;
+
+  // 조명 반경 기즈모
+  ring.scale.setScalar(litR);
+  innerRing.scale.setScalar(litR);
+  ringMat.opacity = 0.22 * p;
+  innerRingMat.opacity = 0.11 * p;
+
+  // 대기(하늘/안개)는 "실제로 밝힌 면적"을 따라간다 —
+  // 넓은 맵에서 좁게만 밝히면 세상은 여전히 어둡게 남는다.
+  // 지수를 크게 둬서 초반(좁은 반경)에는 세상이 거의 캄캄하게 남고,
+  // 맵을 거의 다 밝혔을 때에 이르러 비로소 하늘까지 트인다.
+  const atmos = p * Math.pow(coverage, 2.2);
+  atmosLevel = atmos;
+
+  // 블룸 — 초반엔 거의 없고, 실제로 밝혀질수록 번진다
+  bloomPass.strength = 0.10 + atmos * 0.60;
+
+  cSky.set(cfg.skyDark).lerp(new THREE.Color(cfg.skyLit), atmos * 0.62);
+  scene.background = cSky;
+  if (scene.fog) {
+    scene.fog.color.copy(cSky);
+    // 안개는 부감 시점을 가리지 않을 만큼만 — 어둠 자체는 오브젝트 색이 담당
+    scene.fog.near = cfg.radius * 0.7;
+    scene.fog.far = cfg.radius * 2.4 + litR * 1.2 + atmos * cfg.radius * 1.2;
+  }
+
+  // 지면: 어두운 바탕 + 누적 렌더 격자가 칠해진 만큼만 드러나는 오버레이
+  if (groundMat) {
+    cGround.set(cfg.groundDark).lerp(new THREE.Color(cfg.groundLit), atmos * 0.25);
+    groundMat.color.copy(cGround);
+    groundMat.emissive.copy(cGround).multiplyScalar(0.06 * atmos);
+  }
+  if (groundLitMat) {
+    // 판이 끝나도 칠해진 지면은 남는다(희미하게), 빛이 켜져 있으면 더 선명해진다
+    groundLitMat.opacity = 0.34 + 0.5 * p;
+  }
+
+  // 맵 오브젝트 — "빛의 현재 위치"까지의 거리로 오브젝트별 드러남을 계산하고,
+  // 한 번 드러난 것은 이 판 동안 기억해 뒤에 남는다(빛으로 세상을 칠해 나가는 감각).
+  const inner = litR * 0.95, outer = litR * 1.5;
+  litTargets.forEach((t, i) => {
+    const live = t.pos
+      ? p * (1 - smoothstep(inner, outer, Math.hypot(t.pos.x - lightXZ.x, t.pos.z - lightXZ.z)))
+      : p;
+    const mem = litMemory.get(i) || 0;
+    if (live > mem) litMemory.set(i, live);
+    // 기억은 절반 밝기로 남기고, 지금 빛이 닿는 곳은 온전히 밝힌다
+    const localLit = Math.max(live, (litMemory.get(i) || 0) * 0.5);
+
+    cLit.copy(t.dark).lerp(t.lit, localLit);
+    t.mat.color.copy(cLit);
+    // 주변광이 매우 낮으므로, 드러난 오브젝트는 자체 발광 바닥값(0.30)으로 보이게 만든다.
+    // 이게 없으면 emi 가 낮은 암반·울타리 같은 것들이 반경 안에서도 검게 남는다.
+    if (t.mat.emissive) t.mat.emissive.copy(cLit).multiplyScalar((0.30 + t.emi * 1.1) * localLit);
+  });
+  glowTargets.forEach((t) => {
+    const d = t.pos ? Math.hypot(t.pos.x - lightXZ.x, t.pos.z - lightXZ.z) : 0;
+    const localLit = p * (1 - smoothstep(inner, outer, d));
+    t.mat.opacity = t.max * Math.pow(localLit, 1.3);
+  });
+
+  starMat.opacity = 0.85 * (1 - atmos);
+  ambient.intensity = 0.10 + atmos * 0.30;
+
+  // 카메라 — 빛을 따라다닌다. 맵이 커져 전체를 담을 수 없으므로
+  // 프레이밍 기준을 "맵 크기"에서 "조명 반경"으로 바꿨다.
+  const dist = Math.max(38, litR * 2.3 + lightY * 0.5);
+  const hgt = Math.max(24, litR * 1.35 + lightY * 0.6);
+  camTarget.set(lightXZ.x, hgt, lightXZ.z + dist);
+  if (camReady) camera.position.lerp(camTarget, 0.09);
+  else { camera.position.copy(camTarget); camReady = true; }
+  lookTarget.set(lightXZ.x, 2 + lightY * 0.18 + p * 1.2, lightXZ.z);
+  camera.lookAt(lookTarget);
+}
+
+function updateMotes(delta, p, coverage) {
+  const R = lightRadius();
+  const topY = eff("height");
+  // 초반(좁은 반경)에는 알갱이가 적고, 실제로 넓게 밝힐수록 쏟아진다
+  const active = Math.floor(MOTE_MAX * Math.pow(coverage, 1.35) * Math.pow(p, 0.85));
+  moteGeo.setDrawRange(0, active);
+  moteMat.opacity = 0.55 * p;
+  // 큰 맵에서는 카메라가 멀어지므로 입자도 함께 키움
+  moteMat.size = (0.14 + eff("size") * 0.05) * (1 + MAPS[currentMap].radius / 55);
+
+  for (let i = 0; i < active; i++) {
+    motePos[i * 3 + 1] -= moteVel[i] * delta * (0.5 + p);
+    motePos[i * 3] += Math.sin(gameTime * 1.6 + moteSeed[i]) * delta * 0.35;
+    // 바닥에 닿거나 빛에서 너무 멀어지면 빛 주변에서 다시 생겨난다
+    const dx = motePos[i * 3] - lightXZ.x, dz = motePos[i * 3 + 2] - lightXZ.z;
+    if (motePos[i * 3 + 1] < 0.05 || dx * dx + dz * dz > R * R * 2.6) spawnMote(i, R, topY);
+  }
+  moteGeo.attributes.position.needsUpdate = true;
+}
+
+/* =========================================================
+   9. 메인 루프
+   ========================================================= */
+function updateGame(delta) {
+  if (phase !== "ready" && phase !== "ended") phaseTime += delta;
+  const elapsed = phaseTime;
+  const riseTime = 1.5 + eff("height") / 22;
+  const dur = eff("duration") + bonusTime;   // "연장" 버프 포함
+  const lightY = eff("height");
+  const cfg = MAPS[currentMap];
+  const live = phase === "rising" || phase === "holding" || phase === "fading";
+
+  if (phase === "rising") {
+    const t = Math.min(elapsed / riseTime, 1);
+    power = 1 - (1 - t) * (1 - t);
+    flareMesh.position.y = 1 + (lightY - 1) * t;
+    if (t >= 1) { phase = "holding"; phaseTime = 0; AudioSys.sfx.peak(); }
+  } else if (phase === "holding") {
+    power = 1;
+    flareMesh.position.y = lightY + Math.sin(gameTime * 1.4) * 0.25;
+    if (elapsed >= dur) { phase = "fading"; phaseTime = 0; AudioSys.sfx.fade(); }
+  } else if (phase === "fading") {
+    const t = Math.min(elapsed / FADE_TIME, 1);
+    power = 1 - t;
+    flareMesh.position.y = lightY;
+    if (t >= 1) { power = 0; applyVisuals(0, coverageOf(currentMap)); endRound(); return; }
+  }
+
+  /* ---- 이동: 플레이어가 WASD / 방향키로 빛을 몰고 다닌다 ---- */
+  if (live) {
+    let mx = 0, mz = 0;
+    for (const code of keys) {
+      const v = MOVE_KEYS[code];
+      if (v) { mx += v[0]; mz += v[1]; }
+    }
+    if (mx || mz) {
+      const len = Math.hypot(mx, mz);
+      const spd = moveSpeed() * delta;
+      lightXZ.x += (mx / len) * spd;
+      lightXZ.z += (mz / len) * spd;
+      // 맵 밖으로는 나가지 못한다
+      const d = Math.hypot(lightXZ.x, lightXZ.z);
+      if (d > cfg.radius) {
+        lightXZ.x = (lightXZ.x / d) * cfg.radius;
+        lightXZ.z = (lightXZ.z / d) * cfg.radius;
+      }
+    }
+  }
+  flareMesh.position.x = lightXZ.x;
+  flareMesh.position.z = lightXZ.z;
+
+  /* ---- 렌더 누적: 빛이 지나간 자리를 격자에 칠한다 ---- */
+  const litR = Math.max(0.001, lightRadius() * power);
+  let newCells = 0;
+  if (live && power > 0.04) {
+    newCells = paintLight(currentMap, lightXZ.x, lightXZ.z, litR);
+    if (newCells > 0) syncCoverTexture(currentMap);
+  }
+
+  const coverage = coverageOf(currentMap);
+
+  if (live) {
+    updateBuffs(delta, litR);
+
+    // 재화: 새로 밝힌 면적이 주 수입, 이미 밝힌 곳에 머무는 동안은 소액 트리클
+    const cs = cellSize(currentMap);
+    const gain = (newCells * cs * cs * NEW_AREA_VALUE
+      + TRICKLE_RATE * Math.sqrt(eff("brightness")) * (0.25 + coverage) * delta) * gainMul();
+    roundCurrency += gain;
+    roundNewCells += newCells;
+    popAccum += gain;
+    popTimer += delta;
+    if (popTimer >= POP_INTERVAL) {
+      if (popAccum >= 1) spawnGainPop(popAccum);
+      popAccum = 0; popTimer = 0;
+    }
+
+    // 해금 기준(80%) 도달 — 판 중간에 즉시 알린다
+    const st = mapState[currentMap];
+    st.best = Math.max(st.best, coverage);
+    if (coverage >= CLEAR_AT && !st.cleared) {
+      st.cleared = true;
+      AudioSys.sfx.clear();
+      const next = currentMap + 1;
+      if (next < MAPS.length) {
+        mapState[next].unlocked = true;
+        toast(`✨ ${MAPS[currentMap].name} ${Math.round(CLEAR_AT * 100)}% 달성!`,
+              `새로운 맵 「${MAPS[next].name}」이 열렸습니다`);
+      } else {
+        toast("✨ 모든 맵을 밝혔습니다!", "태양이 돌아왔습니다");
+      }
+      saveGame();
+    }
+  }
+
+  // HUD
+  updateHUD();
+  const remain = phase === "holding" ? Math.max(0, dur - elapsed) : (phase === "rising" ? dur : 0);
+  timerText.textContent = phase === "ready" || phase === "ended" ? dur.toFixed(1) + "s" : remain.toFixed(1) + "s";
+  timerFill.style.width = (phase === "ready" || phase === "ended" ? 100 : (remain / dur) * 100) + "%";
+
+  coverText.textContent = (coverage * 100).toFixed(1) + "%";
+  coverFill.style.width = Math.min(100, coverage * 100) + "%";
+  renderBuffHUD();
+
+  minimapTimer += delta;
+  if (minimapTimer >= 0.15) { minimapTimer = 0; drawMinimap(); }
+
+  applyVisuals(power, coverage);
+  updateMotes(delta, power, coverage);
+  mapTickers.forEach((fn) => fn(gameTime, atmosLevel));
+
+  // BGM 은 실제로 밝혀진 정도를 따라 자란다 (매 프레임 예약은 낭비이므로 0.1초 간격)
+  audioTimer += delta;
+  if (audioTimer >= 0.1) {
+    audioTimer = 0;
+    // 빛이 켜져 있는 동안은 최소한의 고양(power)을 주고, 그 위에 실제 밝힌 정도(atmos)를
+    // 얹는다. atmos 만 쓰면 초반 렌더율이 낮아 라운드마다의 음악적 기복이 들리지 않는다.
+    AudioSys.setBrightness(Math.max(atmosLevel, power * 0.42));
+  }
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  // 일시정지 중에도 delta 는 소비해야 재개 순간 큰 값이 한꺼번에 적용되지 않는다.
+  const delta = Math.min(clock.getDelta(), 0.05);
+  if (!paused) {
+    gameTime += delta;
+    updateGame(delta);
+  }
+  composer.render();
+}
+
+/* ---------- 시작 ---------- */
+const hadSave = loadGame();     // 저장된 진행을 먼저 복원한 뒤 맵을 만든다
+loadMap(currentMap);
+buildBuffLegend();
+buildShopRows();
+renderMapPicker();
+updateHUD();
+if (hadSave) toast("이어서 진행합니다", "저장된 진행을 불러왔습니다");
+// 주기적 자동 저장 (창을 그냥 닫아도 최근 상태가 남게)
+setInterval(saveGame, 10000);
+addEventListener("beforeunload", saveGame);
+animate();
+</script>
+</body>
+</html>
