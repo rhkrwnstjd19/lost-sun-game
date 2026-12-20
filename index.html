@@ -797,11 +797,11 @@ const GRID = 160;                // 렌더 누적 격자 해상도 (맵 지름�
 const CELL_LIT = 110;            // 이 값 이상이면 "밝혀진 칸"으로 집계
 
 const stats = {
-  brightness: { level: 0, base: 2.2, inc: 0.38, cost: 40, growth: 1.33, label: "밝기",     unit: "" },
-  size:       { level: 0, base: 1.0, inc: 0.14, cost: 35, growth: 1.33, label: "크기",     unit: "" },
-  height:     { level: 0, base: 4.5, inc: 1.0,  cost: 55, growth: 1.35, label: "높이",     unit: "m" },
-  duration:   { level: 0, base: 14.0, inc: 1.2, cost: 45, growth: 1.36, label: "지속시간", unit: "s" },
-  speed:      { level: 0, base: 7.0, inc: 1.9,  cost: 40, growth: 1.33, label: "이동속도", unit: "m/s" },
+  brightness: { level: 0, base: 2.2, inc: 0.38, cost: 80, growth: 1.41, label: "밝기",     unit: "" },
+  size:       { level: 0, base: 1.0, inc: 0.14, cost: 70, growth: 1.41, label: "크기",     unit: "" },
+  height:     { level: 0, base: 4.5, inc: 1.0,  cost: 110, growth: 1.43, label: "높이",     unit: "m" },
+  duration:   { level: 0, base: 14.0, inc: 1.2, cost: 90, growth: 1.44, label: "지속시간", unit: "s" },
+  speed:      { level: 0, base: 7.0, inc: 1.9,  cost: 80, growth: 1.41, label: "이동속도", unit: "m/s" },
 };
 
 const eff = (k) => stats[k].base + stats[k].level * stats[k].inc;
