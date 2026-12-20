@@ -61,6 +61,16 @@
   #bossBar .objRow { color: #ffb4a8; font-weight: bold; }
   #bossFill { background: linear-gradient(90deg, #ff5a4a, #ffb36a) !important; }
   .mapRule { margin-top: 4px; font-size: 11.5px; color: #e9d7a6; }
+  @media (max-width: 620px) { .toast { white-space: normal; max-width: calc(100vw - 24px); padding: 11px 16px; } }
+  @media (max-height: 480px) {
+    /* 가로 폰: 보스 줄을 한 줄로 줄여 목표 바가 빛을 덮지 않게 */
+    #bossBar { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+    #bossBar .objRow { flex: 0 0 auto; gap: 6px; }
+    #bossBar .bar { flex: 1; margin: 0; }
+    /* 가로 폰은 세로 공간이 좁아 가운데 알림이 빛을 덮는다 — 아래쪽(미니맵과 섬광 버튼 사이)으로 */
+    #toastWrap { top: auto !important; bottom: 8px; }
+    .toast { padding: 8px 16px; font-size: 13px; }
+  }
 
   /* 창이 좁아지면 중앙 정렬만으로는 좌상단 배지·우상단 버튼과 부딪힌다.
      그 사이 공간을 채우도록 좌우를 고정한다. */
@@ -227,7 +237,7 @@
   #mapProgWrap { margin-top: 8px; }
   #mapProgFill { background: linear-gradient(90deg, #7fe0b0, #4fb6ff); }
   #mapProgText { font-size: 11px; color: #b0a685; margin-top: 3px; }
-  .clearedTag { color: #8ef0b8; font-size: 11px; font-weight: bold; }
+  .clearedTag { color: #8ef0b8; font-size: 11px; font-weight: bold; white-space: nowrap; }
   .lockTag { color: #b98b6b; font-size: 11px; font-weight: bold; }
 
   /* ---------- 상점 ---------- */
@@ -990,7 +1000,7 @@ const MAPS = [
     groundDark: 0x081216, groundLit: 0x4f8a86,
     moteColor: 0x9ff3e8, flareColor: 0xe0fffa, lightColor: 0xa6f0e6,
     build: buildSunkenHarbor,
-    rule: { id: "tide", name: "밀물과 썰물", desc: "빛 범위가 10초마다 크게(+20%) 작게(-20%) 출렁입니다" },
+    rule: { id: "tide", name: "밀물과 썰물", desc: "빛 범위가 10초 주기로 커졌다(+20%) 작아졌다(-20%) 합니다" },
     boss: "심연의 닻",
   },
   {
@@ -1001,7 +1011,7 @@ const MAPS = [
     groundDark: 0x0f0d0a, groundLit: 0x8f7c55,
     moteColor: 0xffe6a8, flareColor: 0xfff6dc, lightColor: 0xffe3a0,
     build: buildStarAltar,
-    rule: { id: "guide", name: "별의 인도", desc: "그림자가 30% 더 많지만, 하나 없앨 때마다 지속시간 +0.2초" },
+    rule: { id: "guide", name: "별의 인도", desc: "그림자가 30% 더 많지만, 하나 없앨 때마다 지속시간 +0.2초(판마다 최대 +6초)" },
     boss: "일식의 군주",
   },
 ];
@@ -2791,8 +2801,31 @@ function buildStarAltar(cfg) {
   const stoneDark = new THREE.Color(0x0e0d0a), stoneLit = new THREE.Color(0xd8c79a);
   const goldDark = new THREE.Color(0x15110a), goldLit = new THREE.Color(0xffe2a0);
 
+  // 0. 한가운데 제단 — 빛이 출발하는 자리
+  {
+    const mat = new THREE.MeshStandardMaterial({ color: stoneDark.clone(), roughness: 0.7, flatShading: true });
+    const dais = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.2, 0.35, 8), mat);
+    dais.position.set(0, 0.17, 0);
+    addMapObject(dais);
+    litTargets.push({ mat, dark: stoneDark, lit: stoneLit, emi: 0.12, pos: dais.position.clone() });
+    const rimMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cfg.moteColor), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const rim = new THREE.Mesh(new THREE.RingGeometry(4.6, 5.0, 48), rimMat);
+    rim.rotation.x = -Math.PI / 2; rim.position.y = 0.37;
+    addMapObject(rim);
+    glowTargets.push({ mat: rimMat, max: 0.8, pos: new THREE.Vector3(0, 0, 0) });
+    for (let k = 0; k < 4; k++) {
+      const a = k * Math.PI / 2 + Math.PI / 4;
+      const pm = new THREE.MeshStandardMaterial({ color: stoneDark.clone(), roughness: 0.7, flatShading: true });
+      const pil = new THREE.Mesh(obeliskGeo, pm);
+      pil.scale.set(0.8, 3.2, 0.8);
+      pil.position.set(Math.cos(a) * 7.5, 0, Math.sin(a) * 7.5);
+      addMapObject(pil);
+      litTargets.push({ mat: pm, dark: stoneDark, lit: stoneLit, emi: 0.14, pos: pil.position.clone() });
+    }
+  }
+
   // 1. 깨진 바닥 석판
-  scatter(22, 5, R * 0.98, (x, z) => {
+  scatter(22, 9, R * 0.98, (x, z) => {
     const s = 1.6 + Math.random() * 2.2;
     const mat = new THREE.MeshStandardMaterial({ color: stoneDark.clone(), roughness: 0.85, flatShading: true });
     const m = new THREE.Mesh(boxGeo, mat);
@@ -2979,6 +3012,8 @@ function loadMap(index) {
    6. UI
    ========================================================= */
 const $ = (id) => document.getElementById(id);
+/** 받침 유무로 조사 고르기: josa("심연의 닻", "이", "가") → "이" */
+const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? a : b; };
 const roundVal = $("roundVal"), totalVal = $("totalVal");
 const timerFill = $("timerFill"), timerText = $("timerText");
 const coverFill = $("coverFill"), coverText = $("coverText");
@@ -3113,6 +3148,14 @@ function drawMinimap() {
     const [mx, my] = toMini(sh.x, sh.z);
     miniCtx.fillRect(mx - 1, my - 1, 2, 2);
   });
+  // 보스는 어디 있든 늘 크게 붉게 표시한다
+  if (bossRef && bossRef.dying <= 0) {
+    const [bx, by] = toMini(bossRef.x, bossRef.z);
+    miniCtx.beginPath();
+    miniCtx.arc(bx, by, 4, 0, Math.PI * 2);
+    miniCtx.fillStyle = "#ff5a4a"; miniCtx.fill();
+    miniCtx.strokeStyle = "#ffd0c8"; miniCtx.lineWidth = 1; miniCtx.stroke();
+  }
 
   // 현재 빛 위치
   const [lx, ly] = toMini(lightXZ.x, lightXZ.z);
@@ -3521,8 +3564,8 @@ function renderMapPicker() {
     ? `<span class="lockTag">🔒 이전 지역을 한 판에 ${Math.round(CLEAR_AT * 100)}% 밝히면 열립니다</span>`
     : cfg.desc + (st.cleared ? ` <span class="clearedTag">✔ 클리어</span>` : "") +
       (pickerIndex === currentMap ? "" : ` <span style="color:#7f9ec9">· 선택하면 이동</span>`) +
-      `<div class="mapRule">${cfg.rule ? `⚑ ${cfg.rule.name}: ${cfg.rule.desc}` : "⚑ 고유 규칙 없음"}` +
-      ` · 보스 ${records.bossMaps & (1 << pickerIndex) ? "✔ " : ""}${cfg.boss}</div>`;
+      `<div class="mapRule">${cfg.rule ? `⚑ ${cfg.rule.name}: ${cfg.rule.desc}` : "⚑ 고유 규칙 없음"}</div>` +
+      `<div class="mapRule">👁 보스 ${cfg.boss}${records.bossMaps & (1 << pickerIndex) ? " ✔" : ""}</div>`;
 
   // 진행 바는 "한 판 최고 기록"을 목표 80% 기준으로 보여준다
   const pct = Math.min(100, st.best * 100);
@@ -3713,6 +3756,8 @@ function showMoveHint() {
 
 function endRound() {
   phase = "ended";
+  bossRef = null;
+  $("bossBar").hidden = true;
   clearTimeout(moveHintTimer);
   moveHint.classList.add("hide");
   clearBuffItems();
@@ -3803,7 +3848,7 @@ function showOverPanel(cov, gain, newCoverRecord, newGainRecord) {
   const next = currentMap + 1;
   overGoal.innerHTML = cov >= CLEAR_AT
     ? (next < MAPS.length
-        ? `✨ 목표 달성! 다음 지역 <b>${MAPS[next].name}</b> 이 열렸습니다`
+        ? `✨ 목표 달성! 다음 지역 <b>${MAPS[next].name}</b>${josa(MAPS[next].name, "이", "가")} 열렸습니다`
         : `✨ 마지막 지역까지 밝혔습니다 — 태양이 돌아왔습니다`)
     : `다음 지역까지 <b>${((CLEAR_AT - cov) * 100).toFixed(1)}%</b> 남았습니다 (목표 ${pct}%)`;
 
@@ -4139,7 +4184,7 @@ function resetRun() {
   Object.assign(run, {
     level: 1, xp: 0, cards: {}, queue: [], choosing: false, picks: [],
     kills: 0, time: 0, shield: 0, shieldT: 0, flashCd: 0, invuln: 0, extraCells: 0,
-    lanternsLit: 0, hits: 0, rerolls: 0, curSrc: "level", embers: 0, bossSpawned: false, bossKilled: false,
+    lanternsLit: 0, hits: 0, rerolls: 0, curSrc: "level", embers: 0, bossSpawned: false, bossKilled: false, guideBonus: 0,
   });
   shadowSpawnIn = 1.2;
   bossRef = null;
@@ -4158,12 +4203,12 @@ function clearRunObjects() {
 }
 
 /* ---------- 그림자 ---------- */
-function spawnShadow() {
+function spawnShadow(angle) {
   if (shadows.length >= SHADOW_MAX) return;
   const cfg = MAPS[currentMap];
   const g = ensureRunGeos();
   const R = Math.max(6, lightRadius());
-  const a = Math.random() * Math.PI * 2;
+  const a = angle ?? Math.random() * Math.PI * 2;
   const dist = R * 1.15 + 4 + Math.random() * 8;     // 빛 바로 바깥 어둠에서 나타난다
   let x = lightXZ.x + Math.cos(a) * dist, z = lightXZ.z + Math.sin(a) * dist;
   const d = Math.hypot(x, z);
@@ -4209,7 +4254,7 @@ function killShadow(s) {
   if (s.boss) { killBoss(s); return; }
   dropShard(s.x, s.z, s.big ? 4 : 1);
   if (lvOf("absorb")) bonusTime += 0.15 * lvOf("absorb");
-  if (mapRule("guide")) bonusTime += 0.2;
+  if (mapRule("guide") && run.guideBonus < GUIDE_CAP) { run.guideBonus += 0.2; bonusTime += 0.2; }   // 판마다 최대 +6초(끝없는 판 방지)
   const gain = (s.big ? 6 : 1.5) * (1 + currentMap * 0.5) * gainMul() * runGainMul();
   roundCurrency += gain;
   popAccum += gain;
@@ -4219,30 +4264,36 @@ function killShadow(s) {
 }
 
 /* ---------- 지역 보스 — 판마다 한 번, 판 중반에 나타나는 큰 그림자 ---------- */
-const BOSS_AT = 5;
-/** 받침 유무로 조사 고르기: josa("심연의 닻", "이", "가") → "이" */
-const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? a : b; };   // 판(빛을 쥔 시간) 몇 초째에 나타나는가
+const GUIDE_CAP = 6;   // 별의 인도: 판마다 얻는 시간의 상한
+const BOSS_AT = 5;   // 판(빛을 쥔 시간) 5초째 — 판 초반에 나타나 남은 시간 동안 싸운다
 const bossBar = $("bossBar"), bossFill = $("bossFill"), bossHpText = $("bossHpText");
 
 function spawnBoss() {
   const cfg = MAPS[currentMap];
   const g = ensureRunGeos();
   const R = Math.max(6, lightRadius());
-  const a = Math.random() * Math.PI * 2;
-  const dist = R * 1.3 + 8;
+  // 빛이 움직이는 쪽, 빛 바로 바깥에 나타난다(멀리서 나와 못 찾는 일이 없게)
+  const mvx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+  const mvz = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
+  const a = (mvx || mvz) ? Math.atan2(mvz, mvx) + (Math.random() - 0.5) * 0.6 : Math.random() * Math.PI * 2;
+  const dist = R * 1.05 + 4;
   let x = lightXZ.x + Math.cos(a) * dist, z = lightXZ.z + Math.sin(a) * dist;
   const d = Math.hypot(x, z);
   if (d > cfg.radius * 0.95) { const k = (cfg.radius * 0.95) / d; x *= k; z *= k; }
   const tier = (1 + currentMap * 0.6) * (ecl(1) ? 1.3 : 1);
   const hp = 2.2 * tier * 10;
-  const size = 3.0;
-  const mat = new THREE.MeshStandardMaterial({ color: 0x0a0306, roughness: 0.8, emissive: 0x4a0812, transparent: true, opacity: 1 });
+  const size = Math.max(3, R * 0.12);   // 빛이 커져도 "큰 놈"으로 보이게
+  const mat = new THREE.MeshStandardMaterial({ color: 0x0a0306, roughness: 0.8, emissive: 0x2a0408, transparent: true, opacity: 1 });
   const mesh = new THREE.Mesh(g.shadow, mat);
   [-0.32, 0.32].forEach((ex) => {
     const eye = new THREE.Mesh(g.eye, bossEyeMat);
     eye.position.set(ex, 0.18, 0.78);
+    eye.scale.setScalar(1.6);
     mesh.add(eye);
   });
+  const aura = new THREE.Mesh(g.shadow, bossAuraMat);   // 붉은 기운 — 어둠 속에서도 윤곽이 보인다
+  aura.scale.setScalar(1.25);
+  mesh.add(aura);
   mesh.scale.setScalar(size);
   mesh.position.set(x, 0.9 * size, z);
   scene.add(mesh);
@@ -4259,6 +4310,7 @@ function spawnBoss() {
   toast(`👁 ${cfg.boss}${josa(cfg.boss, "이", "가")} 나타났습니다`, "빛 안에 붙잡아 두고 섬광으로 쓰러뜨리세요 · 닿으면 시간 2배 손해");
 }
 const bossEyeMat = new THREE.MeshBasicMaterial({ color: 0xff5a3a });
+const bossAuraMat = new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide });
 
 function killBoss(s) {
   run.bossKilled = true;
@@ -4314,7 +4366,8 @@ function updateShadows(delta, litR) {
     shadowSpawnIn -= delta;
     if (shadowSpawnIn <= 0) {
       const pack = mapRule("pack") ? 3 : 1;   // 우거진 숲: 무리 지어 온다
-      for (let k = 0; k < pack; k++) spawnShadow();
+      const pa = Math.random() * Math.PI * 2;   // 무리는 한쪽에서 함께 온다
+      for (let k = 0; k < pack; k++) spawnShadow(pack > 1 ? pa + (k - 1) * 0.25 : undefined);
       const rate = (0.7 + run.time / 25) * (1 + currentMap * 0.3) * (ecl(2) ? 1.4 : 1) * (mapRule("guide") ? 1.3 : 1) / pack;   // 초당 생성 수
       shadowSpawnIn = (0.6 + Math.random() * 0.8) / rate;
     }
@@ -4343,7 +4396,9 @@ function updateShadows(delta, litR) {
     const inLight = power > 0.3 && d < litR * 0.92;
     if (s.stun > 0) s.stun -= delta;
     else if (phase !== "fading") {
-      const v = s.spd * (inLight ? slowIn : 1) * delta;
+      // 보스는 빛 밖에서는 빛을 따라잡을 만큼 빨라진다(도망쳐서 끝나는 싸움이 되지 않게), 빛 안에선 느려진다
+      const spd = s.boss && !inLight ? Math.max(s.spd, moveSpeed() * 0.7) : s.spd;
+      const v = spd * (inLight ? slowIn : 1) * delta;
       s.x += dx * v; s.z += dz * v;
     }
     if (s.kx || s.kz) {
@@ -4355,7 +4410,7 @@ function updateShadows(delta, litR) {
     if (s.dying <= 0 && holding && run.invuln <= 0 && d < coreR + s.size * 0.6) hitPlayer(s, dx, dz);
 
     s.hurt = Math.max(0, s.hurt - delta * 4);
-    if (s.boss) s.mesh.material.emissive.setRGB(0.30 + s.hurt * 0.7, 0.03 + s.hurt * 0.6, 0.10 + s.hurt * 0.3);
+    if (s.boss) s.mesh.material.emissive.setRGB(0.16 + s.hurt * 0.8, 0.02 + s.hurt * 0.6, 0.05 + s.hurt * 0.3);
     else s.mesh.material.emissive.setRGB(0.10 + s.hurt * 0.9, 0.03 + s.hurt * 0.7, 0.19 + s.hurt * 0.35);
     s.mesh.position.set(s.x, 0.9 * s.size + Math.sin(gameTime * 3 + s.seed) * 0.12, s.z);
     s.mesh.rotation.y = Math.atan2(dx, dz);
@@ -4659,7 +4714,9 @@ function renderRunHUD() {
   const ob = objectiveBarEl.getBoundingClientRect();
   buffTimers.style.top = Math.round(ob.bottom + 8) + "px";
   // 알림도 목표 바·버프 게이지 아래로(목표 바가 보스 줄만큼 커져도 가리지 않게). 폰 세로에서는 CSS 가 아래쪽에 고정한다
-  toastWrap.style.top = Math.round(Math.max(ob.bottom, buffTimers.getBoundingClientRect().bottom) + 10) + "px";
+  const bt = buffTimers.getBoundingClientRect();
+  const under = bt.height > 0 && bt.left < innerWidth / 2 + 150 && bt.right > innerWidth / 2 - 150;   // 버프 게이지가 알림 자리와 겹칠 때만
+  toastWrap.style.top = Math.round(Math.max(ob.bottom, under ? bt.bottom : 0) + 10) + "px";
   flashBtn.classList.toggle("off", phase !== "holding");
   const ready = run.flashCd > 0 ? 1 - run.flashCd / flashCdMax() : 1;
   flashBtn.style.setProperty("--ready", ready.toFixed(3));
@@ -5159,7 +5216,7 @@ function updateGame(delta) {
       if (next < MAPS.length) {
         mapState[next].unlocked = true;
         toast(`✨ ${MAPS[currentMap].name} ${Math.round(CLEAR_AT * 100)}% 달성!`,
-              `새로운 맵 「${MAPS[next].name}」이 열렸습니다`);
+              `새로운 맵 「${MAPS[next].name}」${josa(MAPS[next].name, "이", "가")} 열렸습니다`);
       } else {
         toast("✨ 모든 맵을 밝혔습니다!", "태양이 돌아왔습니다");
         run.endingNow = true;   // 판이 끝나면 엔딩을 보여준다
