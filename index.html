@@ -476,7 +476,10 @@
     border-color: rgba(160,190,255,0.35); color: #dfe8ff; }
   .metaBtns small { color: #ffb37a; }
   #rerollBtn { padding: 7px 16px; font-size: 12.5px; }
-  #metaPanel { width: min(520px, 94vw); }
+  #metaPanel { width: min(520px, 94vw); display: flex; flex-direction: column; overflow: hidden; }
+  #metaBody { overflow-y: auto; min-height: 0; flex: 1 1 auto; padding-right: 2px; }
+  #metaX { position: absolute; top: 10px; right: 10px; margin: 0; padding: 4px 10px; font-size: 12px; }
+  #metaClose { flex: none; }
   #metaTabs { display: flex; gap: 6px; justify-content: center; margin: 10px 0 8px; }
   #metaTabs button { margin-top: 0; padding: 7px 14px; font-size: 12.5px; opacity: 0.6; }
   #metaTabs button.on { opacity: 1; box-shadow: 0 0 12px rgba(255,210,120,0.35); }
@@ -492,6 +495,33 @@
   .metaRow .mNext { color: #8f8670; font-size: 11px; }
   .metaRow .mProg { color: #c9bb92; font-size: 11.5px; white-space: nowrap; }
   .metaRow button { margin-top: 0; padding: 6px 10px; font-size: 11.5px; white-space: nowrap; }
+  /* 세로 폰: 목표 바를 위 버튼들 아래 한 줄로 */
+  @media (max-width: 620px) {
+    #objectiveBar { left: 12px; right: 12px; top: 64px; transform: none; width: auto; padding: 6px 10px; }
+    #panelLayer { inset: 150px 8px 8px 8px; }
+    #moveHint { bottom: 104px; max-width: 70vw; white-space: normal; }
+    #buffLegend { display: none; }
+    #minimap { width: 96px; height: 96px; }
+    #restartBtn { position: sticky; bottom: -20px; box-shadow: 0 -8px 16px rgba(8,10,18,0.9); }
+    #toastWrap { top: auto !important; bottom: 170px; }
+  }
+  /* 가로 폰(낮은 화면): 패널을 화면 가득, 미니맵·범례를 줄인다 */
+  @media (max-height: 480px) {
+    #panelLayer { inset: 8px; }
+    .panel { padding: 12px 16px; }
+    #overGrid { margin: 8px 0 4px; gap: 6px; }
+    .ovCell { padding: 6px 9px; }
+    #overBtns { position: sticky; bottom: -12px; background: rgba(8,10,18,0.95); padding: 6px 0; }
+    #overBtns button, #restartBtn { margin-top: 4px; }
+    #restartBtn { position: sticky; bottom: -12px; }
+    #buffLegend { display: none; }
+    #minimap { width: 84px; height: 84px; }
+    #exploreCorner { padding: 6px; }
+    #objectiveBar { padding: 5px 10px; }
+    #buffTimers { left: auto !important; right: 100px; transform: none; flex-direction: column; }
+    .buffTimer .btEff { display: none; }
+    #flashBtn { width: 62px; height: 62px; }
+  }
   .floatTxt {
     position: absolute; transform: translate(-50%, -50%); pointer-events: none;
     font-size: 17px; font-weight: bold; white-space: nowrap;
@@ -718,6 +748,7 @@
   </div>
 
   <div class="panel" id="metaPanel" hidden>
+    <button id="metaX" aria-label="닫기">✕</button>
     <h2>되찾은 마을</h2>
     <div class="overSub">보유 🔥 불씨 <b id="metaEmbers">0</b></div>
     <div id="metaTabs"><button data-tab="village">🏘 마을 재건</button><button data-tab="quest">📜 퀘스트</button></div>
@@ -2845,10 +2876,9 @@ function saveGame() {
 
 function loadGame() {
   try {
-    let raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) raw = localStorage.getItem(OLD_SAVE_KEY_V2);   // v2 → v3 이전
-    if (!raw) return false;
-    const d = migrateSave(JSON.parse(raw));
+    // v3 가 없거나 깨졌으면 v2 를 읽는다(v2 → v3 이전, 그리고 깨진 저장에서 되살리기)
+    const parse = (key) => { try { return migrateSave(JSON.parse(localStorage.getItem(key))); } catch (e) { return null; } };
+    const d = parse(SAVE_KEY) || parse(OLD_SAVE_KEY_V2);
     if (!d) return false;
     loadMeta(d.meta);      // 조각 2 이전 저장에는 없으므로 기본값으로 시작한다
 
@@ -3339,6 +3369,7 @@ let roundStartBest = 0;   // 이 판을 시작할 때의 최고 진행률(기록
 
 function launch() {
   if (phase !== "ready") return;
+  if (!$("metaPanel").hidden) return;   // 마을·퀘스트 창이 열려 있으면 뒤에서 판이 시작되지 않게
   AudioSys.sfx.launch();
   roundStartBest = mapState[currentMap].best;
   phase = "rising";
@@ -3357,6 +3388,9 @@ function launch() {
   if (lt().start) run.cards[lt().start] = 1;
   for (let i = 0; i < bLv("lighthouse"); i++) run.queue.push("start");
   renderCardIcons();
+  if (records.lanternsLit === 0 && records.rounds < 3) {
+    setTimeout(() => { if (isLive()) toast("🏮 등불을 찾아보세요", "미니맵의 ◆ 등불을 빛으로 비추면 카드를 고를 수 있어요"); }, 2600);
+  }
   // 매 판 중앙에서 다시 출발하고, 밝혔던 땅도 0 으로 되돌린다.
   // (한 판에 80% 를 밝힐 만큼 성장하는 것이 이 게임의 목표다)
   lightXZ.x = 0; lightXZ.z = 0;
@@ -3376,6 +3410,7 @@ function launch() {
 let moveHintTimer = null;
 function showMoveHint() {
   clearTimeout(moveHintTimer);
+  if (matchMedia("(pointer: coarse)").matches) moveHint.textContent = "화면을 끌어 빛 이동 · 오른쪽 아래 버튼 섬광";
   moveHint.classList.remove("hide");
   moveHintTimer = setTimeout(() => moveHint.classList.add("hide"), 4200);
 }
@@ -3387,6 +3422,9 @@ function endRound() {
   clearBuffItems();
   clearRunObjects();
   cardPanel.hidden = true;
+  // 판 끝에 못 고른 카드는 빛으로 바꿔 준다(얻은 보상이 사라지지 않게)
+  const leftover = run.queue.length + (run.choosing ? 1 : 0);
+  if (leftover) roundCurrency += leftover * 25 * (1 + currentMap);
   run.choosing = false; run.queue = [];
   releaseJoystick();
   AudioSys.sfx.roundEnd();
@@ -3395,7 +3433,7 @@ function endRound() {
   records.rounds += 1;
   records.bestKills = Math.max(records.bestKills, run.kills);
   records.bestLevel = Math.max(records.bestLevel, run.level);
-  if (run.hits === 0 && run.time >= 8) records.noHitRounds++;
+  if (run.hits === 0 && run.time >= 12 && run.kills >= 5) records.noHitRounds++;
   run.embers = embersForRound();
   meta.embers += run.embers;
 
@@ -3531,6 +3569,7 @@ muteBtn.addEventListener("click", () => {
 });
 
 addEventListener("keydown", (e) => {
+  if (e.code === "Escape" && !metaPanel.hidden) { e.preventDefault(); closeMeta(); return; }
   if (e.code === "Escape") { e.preventDefault(); setPaused(!paused); return; }
   // 개발자 모드 해제용 Q 와 패널 토글 F2 는 일시정지 중에도 받는다
   if (e.code === "KeyQ" && !e.repeat) { tapDevKey(); return; }
@@ -3545,12 +3584,21 @@ addEventListener("keydown", (e) => {
   if ((e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") && !e.repeat) {
     e.preventDefault(); doFlash(); return;
   }
-  if (e.code === "Space") { e.preventDefault(); launch(); return; }
+  // 정산·상점 화면도 키보드만으로 넘길 수 있게 (누르고 있는 키의 반복 입력은 무시)
+  if ((e.code === "Space" || e.code === "Enter") && phase === "ended" && metaPanel.hidden) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (!overPanel.hidden) $("overAgainBtn").click();
+    else if (!resultPanel.hidden) $("restartBtn").click();
+    return;
+  }
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) launch(); return; }
   if (MOVE_KEYS[e.code]) { e.preventDefault(); keys.add(e.code); }   // 방향키 스크롤 차단
 });
 addEventListener("keyup", (e) => { keys.delete(e.code); });
 // 창을 벗어나면 눌린 키가 남아 빛이 계속 흐르는 것을 막는다
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => { keys.clear(); if (isLive() && !run.choosing) setPaused(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && isLive() && !run.choosing) setPaused(true); });
 
 addEventListener("pointerdown", (e) => {
   if (paused) return;
@@ -3728,7 +3776,7 @@ const SHADOW_MAX = 45;
 const FLASH_CD = 9;             // 섬광 기본 대기시간(초)
 const LANTERN_CHARGE = 1.8;     // 등불에 불이 붙기까지 비춰야 하는 시간(초)
 const shieldCd = (l) => Math.max(5, 14 - l * 2);
-const xpNeed = () => 3 + run.level * 3;
+const xpNeed = () => (run.level === 1 ? 3 : 3 + run.level * 3);   // 첫 카드는 금방 나오게
 
 const CARDS = {
   wick:    { icon: "🕯", name: "심지 확장",  desc: (l) => `밝히는 범위 +${l * 10}%` },
@@ -4162,7 +4210,7 @@ function renderCards(src) {
       ? `진화 · ${CARDS[c.evo[0]].name} + ${CARDS[c.evo[1]].name}`
       : (c.instant ? "즉시 효과" : `Lv ${next} / ${c.max || CARD_MAX}`);
     const ev = evoOf(k);
-    const hint = ev && !lvOf(ev)
+    const hint = ev && !lvOf(ev) && CARDS[ev].evo.every((e) => meta.cards.includes(e))
       ? `<div class="cEvo">진화 재료: ${CARDS[ev].evo.map((e) => CARDS[e].name).join(" + ")} 각 Lv${evoNeed()} → ${CARDS[ev].icon} ${CARDS[ev].name}</div>`
       : "";
     return `<button class="cardBtn${c.evo ? " evo" : ""}" data-k="${k}"><kbd>${i + 1}</kbd>` +
@@ -4333,7 +4381,7 @@ function checkQuests() {
 
 /** 판이 끝날 때 얻는 불씨 */
 function embersForRound() {
-  return Math.floor(run.kills / 6) + run.lanternsLit * 2 + Math.floor(run.level / 3);
+  return Math.max(1, Math.floor(run.kills / 6) + run.lanternsLit * 2 + Math.floor(run.level / 3));
 }
 
 function loadMeta(m) {
@@ -4422,6 +4470,7 @@ metaBody.addEventListener("click", (e) => {
 metaPanel.querySelectorAll("[data-tab]").forEach((b) =>
   b.addEventListener("click", () => { AudioSys.sfx.click(); metaTab = b.dataset.tab; renderMeta(); }));
 $("metaClose").addEventListener("click", closeMeta);
+$("metaX").addEventListener("click", closeMeta);
 $("introVillageBtn").addEventListener("click", () => openMeta("village", introPanel));
 $("introQuestBtn").addEventListener("click", () => openMeta("quest", introPanel));
 $("shopVillageBtn").addEventListener("click", () => openMeta("village", resultPanel));
@@ -4614,6 +4663,7 @@ buildBuffLegend();
 syncModal();                    // 부팅 시 초기 모달 상태 반영(관찰자는 변화만 잡는다)
 buildShopRows();
 renderMapPicker();
+checkQuests();                  // 예전 저장에서 이미 채운 퀘스트를 바로 반영
 renderTypePick();
 updateHUD();
 if (hadSave) toast("이어서 진행합니다", "저장된 진행을 불러왔습니다");
