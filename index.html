@@ -525,12 +525,14 @@
   #eclipsePick { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px;
     background: rgba(120,80,180,0.10); border: 1px solid rgba(190,150,255,0.25); border-radius: 10px; padding: 6px 8px; }
   #eclipsePick[hidden] { display: none; }
-  #eclipsePick button { margin-top: 0; padding: 6px 10px; font-size: 12px; }
+  #eclipsePick button { margin-top: 0; padding: 6px 10px; font-size: 12px; min-width: 44px; min-height: 44px; }
   #eclInfo { flex: 1; text-align: center; }
   #eclName { font-weight: bold; color: #e2ccff; font-size: 13.5px; }
   #eclDesc { font-size: 11px; color: #c9b8e6; margin-top: 2px; }
   #dawnBtn { width: 100%; margin-top: 6px; background: linear-gradient(180deg, #6a4a22, #3a2812); }
-  #dawnBtn.armed { background: linear-gradient(180deg, #8a3a22, #4a1a10); border-color: #ff9a6a; }
+  #dawnCancel { width: 100%; margin-top: 6px; }
+  #dawnConfirm { width: 100%; margin-top: 18px; background: linear-gradient(180deg, #8a3a22, #4a1a10); border-color: #ff9a6a; }
+  .dawnAsk { margin-top: 8px; font-size: 12.5px; color: #ffcfae; text-align: center; }
   #endingPanel { width: min(480px, 94vw); }
   #sunrise { position: absolute; inset: 0; pointer-events: none; opacity: 0;
     background: linear-gradient(0deg, rgba(255,170,80,0.0) 35%, rgba(255,190,110,0.55) 80%, rgba(255,220,150,0.8)); }
@@ -2921,6 +2923,8 @@ function loadGame() {
     loadMeta(d.meta);      // 조각 2 이전 저장에는 없으므로 기본값으로 시작한다
 
     currencyTotal = d.currency || 0;
+    // 새벽이 생기기 전 저장: 이번 주기에 모은 빛을 보유 빛으로 채워 첫 새벽이 0 으로 보이지 않게
+    if (!Number.isFinite(d.meta?.cycleEarned)) meta.cycleEarned = currencyTotal;
     Object.keys(stats).forEach((k) => {
       if (d.levels && Number.isFinite(d.levels[k])) stats[k].level = d.levels[k];
     });
@@ -3489,8 +3493,13 @@ function endRound() {
   meta.cycleEarned += roundCurrency;
   if (meta.eclipse > 0 && cov >= CLEAR_AT) records.bestEclipse = Math.max(records.bestEclipse, meta.eclipse);
   showOverPanel(cov, gain, newCoverRecord, newGainRecord);
-  if (run.endingNow) { run.endingNow = false; showEnding(); }
-  checkQuests();          // 해금 판정(80% 해금이 이미 반영된 뒤에)
+  // 이 업데이트 전에 이미 마지막 지역을 밝혀 둔 저장도, 다시 80%를 넘기면 엔딩을 본다
+  if (currentMap === MAPS.length - 1 && cov >= CLEAR_AT && records.endings === 0) run.endingNow = true;
+  if (run.endingNow) {
+    run.endingNow = false;
+    toastWrap.innerHTML = "";   // 엔딩 창 위에 알림이 겹치지 않게 — 퀘스트 알림은 엔딩을 닫은 뒤에
+    showEnding();
+  } else checkQuests();   // 해금 판정(80% 해금이 이미 반영된 뒤에)
   renderTypePick();       // 시작 화면의 불씨 수·빛 목록을 최신으로
 
   // 상점(결과창)은 정산 패널에서 넘어갈 때 보여주지만, 내용은 미리 맞춰 둔다
@@ -3612,7 +3621,9 @@ muteBtn.addEventListener("click", () => {
 
 addEventListener("keydown", (e) => {
   if (e.code === "Escape" && !metaPanel.hidden) { e.preventDefault(); closeMeta(); return; }
-  if (e.code === "Escape" && !endingPanel.hidden) { e.preventDefault(); closeEnding("over"); return; }
+  if ((e.code === "Escape" || e.code === "Space" || e.code === "Enter") && !endingPanel.hidden) {
+    e.preventDefault(); if (!e.repeat) closeEnding("over"); return;
+  }
   if (e.code === "Escape") { e.preventDefault(); setPaused(!paused); return; }
   // 개발자 모드 해제용 Q 와 패널 토글 F2 는 일시정지 중에도 받는다
   if (e.code === "KeyQ" && !e.repeat) { tapDevKey(); return; }
@@ -4445,7 +4456,7 @@ function loadMeta(m) {
   if (Array.isArray(m.types)) meta.types = [...new Set(["sun", ...m.types.filter((t) => LIGHT_TYPES[t])])];
   if (Array.isArray(m.cards)) meta.cards = [...new Set([...META_DEFAULT.cards, ...m.cards.filter((c) => CARDS[c] && !CARDS[c].evo)])];
   if (LIGHT_TYPES[m.lightType] && meta.types.includes(m.lightType)) meta.lightType = m.lightType;
-  ["dawns", "dawnPts", "cycleEarned"].forEach((k) => { if (Number.isFinite(m[k]) && m[k] >= 0) meta[k] = m[k]; });
+  ["dawns", "dawnPts", "cycleEarned"].forEach((k) => { if (Number.isFinite(m[k]) && m[k] >= 0) meta[k] = k === "cycleEarned" ? m[k] : Math.floor(m[k]); });
   if (Number.isInteger(m.eclipse)) meta.eclipse = Math.max(0, Math.min(5, m.eclipse));
 }
 
@@ -4457,6 +4468,7 @@ function openMeta(tab, from) {
   AudioSys.sfx.click();
   metaTab = tab;
   metaReturn = from;
+  dawnArmed = false;   // 지난번에 한 번 눌러 둔 확인 상태가 남아 있으면 한 번 탭에 새벽이 진행된다
   from.hidden = true;
   metaPanel.hidden = false;
   renderMeta();
@@ -4465,6 +4477,7 @@ function openMeta(tab, from) {
 function closeMeta() {
   AudioSys.sfx.click();
   metaPanel.hidden = true;
+  dawnArmed = false;
   if (metaReturn) metaReturn.hidden = false;
   renderTypePick();
 }
@@ -4511,8 +4524,17 @@ metaBody.addEventListener("click", (e) => {
   if (e.target.closest("#dawnBtn")) {
     if (!dawnReady()) return;
     if (!dawnArmed) { dawnArmed = true; AudioSys.sfx.click(); renderMeta(); return; }
+    return;
+  }
+  if (e.target.closest("#dawnCancel")) { dawnArmed = false; AudioSys.sfx.click(); renderMeta(); return; }
+  if (e.target.closest("#dawnConfirm")) {
+    if (!dawnReady() || !dawnArmed) return;
     dawnArmed = false;
     doDawn();
+    // 정산·상점 화면의 숫자는 새벽 이전 값이라, 돌아갈 곳을 시작 화면으로 바꾼다
+    if (phase === "ended") { resetForNextRound(); overPanel.hidden = true; resultPanel.hidden = true; }
+    if (metaReturn === overPanel || metaReturn === resultPanel) metaReturn = introPanel;
+    renderEclipsePick();
     renderMeta();
     return;
   }
@@ -4617,7 +4639,12 @@ function renderDawnTab() {
     `<div class="metaRow built"><span class="mIcon">🌅</span><span class="mMain"><b>지금 가진 여명 ${meta.dawnPts}</b> · 맞은 새벽 ${meta.dawns}번<br>` +
     `<span class="mEff">지금 새벽을 맞으면 +${g} (밝힌 지역 ${mapState.filter((s) => s.cleared).length}개, 이번 주기에 모은 빛 ${Math.floor(meta.cycleEarned).toLocaleString()})</span></span></div>` +
     (ready
-      ? `<button id="dawnBtn" class="${armed ? "armed" : ""}">${armed ? "정말 새벽을 맞을까요? 한 번 더 누르면 진행" : `🌅 새벽 맞이하기 (+${g})`}</button>`
+      ? (armed
+          // 확인 버튼은 처음 버튼과 다른 자리에 둔다 — 같은 자리를 두 번 누르면(더블클릭) "취소"가 눌린다
+          ? `<div class="dawnAsk">정말 새벽을 맞을까요? 빛·강화·지역이 처음으로 돌아갑니다.</div>` +
+            `<button id="dawnCancel">취소</button>` +
+            `<button id="dawnConfirm">🌅 새벽 맞이하기 (+${g}) · 되돌릴 수 없음</button>`
+          : `<button id="dawnBtn">🌅 새벽 맞이하기 (+${g})</button>`)
       : `<div class="metaHint">지역 2곳을 80% 밝히면(엘프의 숲까지) 새벽을 맞을 수 있습니다.</div>`);
 }
 let dawnArmed = false;
@@ -4631,7 +4658,7 @@ function renderEclipsePick() {
   const e = ECLIPSES[meta.eclipse];
   $("eclName").textContent = `🌑 ${e.name}`;
   $("eclDesc").textContent = meta.eclipse
-    ? `${e.desc} · 얻는 빛 +${meta.eclipse * 25}%, 불씨 +${meta.eclipse}`
+    ? `${ECLIPSES.slice(1, meta.eclipse + 1).map((x) => x.desc.replace(/^\+ /, "")).join(" · ")} — 얻는 빛 +${meta.eclipse * 25}%, 불씨 +${meta.eclipse}`
     : "기본 난이도. 올릴수록 어렵고 보상이 커집니다";
   $("eclPrev").disabled = meta.eclipse <= 0;
   $("eclNext").disabled = meta.eclipse >= ECLIPSES.length - 1;
@@ -4670,7 +4697,7 @@ function updateEnding(delta) {
   const e = 1 - (1 - t) ** 3;
   // 카메라가 바라보는 방향, 지평선 너머에서 해가 떠오른다
   sunDir.set(lookTarget.x - camera.position.x, 0, lookTarget.z - camera.position.z).normalize();
-  sunMesh.position.set(lookTarget.x + sunDir.x * 170, -28 + e * 46, lookTarget.z + sunDir.z * 170);
+  sunMesh.position.set(lookTarget.x + sunDir.x * 170, -28 + e * 30, lookTarget.z + sunDir.z * 170);
   sunrise.style.opacity = (Math.min(1, endingT / 2) * 0.55).toFixed(3);
   sunMat.opacity = Math.min(1, endingT / 1.5);
   sunMesh.scale.setScalar(1 + Math.sin(endingT * 1.3) * 0.02);
@@ -4683,6 +4710,7 @@ function closeEnding(next) {
   endingT = -1;
   sunMesh.visible = false;
   sunrise.style.opacity = "0";
+  checkQuests();
   if (next === "dawn") { openMeta("dawn", overPanel); }
   else overPanel.hidden = false;
 }
