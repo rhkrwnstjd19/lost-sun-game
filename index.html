@@ -416,6 +416,59 @@
   @keyframes toastOut { to { opacity: 0; transform: translateY(-10px); } }
 
   [hidden] { display: none !important; }
+
+  /* ---------- 판 안의 게임: 레벨 · 카드 · 섬광 · 조이스틱 · 피격 연출 ---------- */
+  #app canvas { touch-action: none; }
+  #xpFill { background: linear-gradient(90deg, #a77cff, #ffe1a0) !important; }
+  #lvText { color: #ffe9b8; }
+  #cardIcons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: 11px; color: #d8cdb2; }
+  #cardIcons:empty { display: none; }
+  #cardIcons span { background: rgba(255,255,255,0.07); border-radius: 6px; padding: 1px 5px; }
+  #cardIcons span.evo { background: rgba(190,140,255,0.25); color: #f1e2ff; }
+  #cardPanel { width: min(740px, 94vw); }
+  #cardRow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .cardBtn {
+    flex: 1 1 190px; max-width: 228px; text-align: left; margin-top: 0;
+    padding: 14px 14px 12px; border-radius: 12px; position: relative;
+    background: linear-gradient(180deg, rgba(52,42,26,0.95), rgba(24,20,14,0.95));
+  }
+  .cardBtn.evo {
+    border-color: #d6a4ff;
+    background: linear-gradient(180deg, rgba(62,40,86,0.96), rgba(26,18,38,0.96));
+    box-shadow: 0 0 18px rgba(200,150,255,0.45);
+  }
+  .cardBtn kbd { position: absolute; top: 8px; right: 10px; font-size: 11px; opacity: 0.55; font-family: inherit; }
+  .cardBtn .cIcon { font-size: 24px; line-height: 1; }
+  .cardBtn .cName { font-weight: bold; color: #ffe9b8; margin: 6px 0 2px; font-size: 15px; }
+  .cardBtn .cLv { font-size: 11px; color: #b9a77f; margin-bottom: 6px; }
+  .cardBtn .cDesc { font-size: 12.5px; line-height: 1.45; color: #efe4c9; }
+  .cardBtn .cEvo { font-size: 10.5px; line-height: 1.4; color: #c9a8f0; margin-top: 6px; }
+  #overRun { font-size: 12px; color: #c7bc9e; margin: 8px 0 2px; line-height: 1.6; }
+  #flashBtn {
+    position: absolute; right: 18px; bottom: 18px; pointer-events: auto;
+    width: 74px; height: 74px; border-radius: 50%; padding: 0; margin: 0;
+    font-size: 13px; line-height: 1.15; color: #fff3d0;
+    border: 2px solid rgba(255, 226, 160, 0.7);
+    background: conic-gradient(rgba(255,226,150,0.85) calc(var(--ready, 1) * 360deg), rgba(20,18,30,0.85) 0);
+    box-shadow: 0 0 18px rgba(255, 210, 120, 0.35);
+    transition: opacity 0.25s ease;
+  }
+  #flashBtn span { display: block; background: rgba(12,12,20,0.78); border-radius: 50%; position: absolute; inset: 6px;
+                   display: flex; align-items: center; justify-content: center; flex-direction: column; }
+  #flashBtn small { font-size: 10px; opacity: 0.7; }
+  #flashBtn.off { opacity: 0; pointer-events: none; }
+  #ui.modal #flashBtn { opacity: 0; pointer-events: none; }
+  #joyBase, #joyKnob { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
+  #joyBase { width: 110px; height: 110px; border: 2px solid rgba(255,226,160,0.35); background: rgba(10,12,20,0.25); }
+  #joyKnob { width: 46px; height: 46px; background: rgba(255,226,160,0.55); box-shadow: 0 0 14px rgba(255,210,120,0.6); }
+  #hitVignette { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(170,20,70,0.6)); }
+  #flashScreen { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: #fff6dc; }
+  .floatTxt {
+    position: absolute; transform: translate(-50%, -50%); pointer-events: none;
+    font-size: 17px; font-weight: bold; white-space: nowrap;
+    text-shadow: 0 0 10px rgba(0,0,0,0.9), 0 1px 3px rgba(0,0,0,0.9);
+  }
 </style>
 </head>
 <body>
@@ -436,6 +489,9 @@
     <div class="bar"><i id="timerFill"></i></div>
     <div class="objRow"><span>🗺 탐사율 <small>(80% 해금)</small></span><span id="coverText">0%</span></div>
     <div class="bar"><i id="coverFill"></i></div>
+    <div class="objRow"><span>✧ 빛 레벨 <b id="lvText">1</b></span><span id="xpText">0 / 6</span></div>
+    <div class="bar"><i id="xpFill"></i></div>
+    <div id="cardIcons"></div>
   </div>
   <div id="buffTimers"></div>
 
@@ -445,7 +501,13 @@
     <div id="buffLegend"></div>
   </div>
 
-  <div id="moveHint" class="hide">WASD · 방향키로 빛 이동 &nbsp;|&nbsp; ESC 일시정지</div>
+  <div id="moveHint" class="hide">WASD · 방향키로 빛 이동 &nbsp;|&nbsp; E · Shift 섬광 &nbsp;|&nbsp; ESC 일시정지</div>
+
+  <div id="hitVignette"></div>
+  <div id="flashScreen"></div>
+  <div id="joyBase" hidden></div>
+  <div id="joyKnob" hidden></div>
+  <button id="flashBtn" class="off" title="섬광 (E · Shift)"><span>섬광<small>E</small></span></button>
 
   <button id="muteBtn" title="소리 켜기 / 끄기" aria-label="소리 켜기 / 끄기">🔊</button>
   <button id="setBtn" title="설정">⚙</button>
@@ -474,6 +536,7 @@
     <button data-dev="stats">모든 스탯 +3</button>
     <button data-dev="unlock">모든 맵 해금</button>
     <button data-dev="paint">이 맵 80% 즉시 렌더</button>
+    <button data-dev="levelup">판 중 레벨업 (카드)</button>
     <button data-dev="wipeMap">이 맵 렌더만 초기화</button>
     <button data-dev="uicheck">UI 겹침 검사</button>
     <button data-dev="reset" class="danger">저장 전체 초기화</button>
@@ -516,7 +579,9 @@
         <div class="hKey"><kbd>Space</kbd><kbd>클릭</kbd><span>빛 쏘아 올리기</span></div>
         <div class="hKey"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>빛 이동</span></div>
         <div class="hKey"><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><span>빛 이동</span></div>
+        <div class="hKey"><kbd>E</kbd><kbd>Shift</kbd><span>섬광 (주변 그림자를 밀어내고 태움)</span></div>
         <div class="hKey"><kbd>ESC</kbd><span>일시정지</span></div>
+        <div class="hKey"><kbd>터치</kbd><span>화면을 끌면 조이스틱, 오른쪽 아래 버튼이 섬광</span></div>
       </div>
     </div>
 
@@ -529,6 +594,16 @@
       <h4>기억할 것</h4>
       <p>새로 밝힌 땅이 가장 큰 수입원입니다. 한곳에 머물기보다 계속 이동하세요.
          떠다니는 아이템을 지나가면 짧게 강해집니다.</p>
+    </div>
+
+    <div class="hSec">
+      <h4>그림자와 등불</h4>
+      <p>어둠 속에서 <b>그림자</b>가 몰려옵니다. 빛 안에 들어온 그림자는 타들어 가고,
+         빛의 중심에 닿으면 남은 시간이 줄어듭니다. 그림자가 남긴 <b>빛 조각</b>과 새로 밝힌 땅으로
+         빛 레벨이 오르면 카드 3장 중 하나를 고릅니다.
+         맵 어딘가의 <b>등불</b>을 비춰 불을 붙여도 카드를 고를 수 있어요.
+         같은 짝의 카드 두 장을 Lv3 까지 올리면 <b>진화 카드</b>가 나옵니다.
+         카드는 그 판에서만 유지됩니다.</p>
     </div>
   </div>
 
@@ -545,6 +620,7 @@
       <div class="ovCell total wide"><div class="ovK">현재 보유 빛(희망)</div><div class="ovV" id="ovTotal">0</div></div>
     </div>
 
+    <div id="overRun"></div>
     <div id="overGoal"></div>
 
     <div id="overBtns">
@@ -583,6 +659,12 @@
     </div>
 
     <button id="restartBtn">다시 쏘아 올리기</button>
+  </div>
+
+  <div class="panel" id="cardPanel" hidden>
+    <h2 id="cardTitle">빛이 자랐습니다</h2>
+    <div class="overSub" id="cardSub">하나를 고르세요 · 1 · 2 · 3</div>
+    <div id="cardRow"></div>
   </div>
 
   <div class="panel" id="pausePanel" hidden>
@@ -629,7 +711,7 @@ const stats = {
   brightness: { level: 0, base: 2.2, inc: 0.38, cost: 40, growth: 1.33, label: "밝기",     unit: "" },
   size:       { level: 0, base: 1.0, inc: 0.14, cost: 35, growth: 1.33, label: "크기",     unit: "" },
   height:     { level: 0, base: 4.5, inc: 1.0,  cost: 55, growth: 1.35, label: "높이",     unit: "m" },
-  duration:   { level: 0, base: 5.0, inc: 0.55, cost: 45, growth: 1.36, label: "지속시간", unit: "s" },
+  duration:   { level: 0, base: 14.0, inc: 1.2, cost: 45, growth: 1.36, label: "지속시간", unit: "s" },
   speed:      { level: 0, base: 7.0, inc: 1.9,  cost: 40, growth: 1.33, label: "이동속도", unit: "m/s" },
 };
 
@@ -661,9 +743,19 @@ const gainMul = () => (buffMul("gain") ? 2.0 : 1);
 /** 지면 조명 반경: 크기·높이·밝기 3스탯이 기여하고, 버프가 곱해진다 */
 function lightRadius() {
   return (2.6 + eff("size") * 2.4) * (1 + eff("height") / 11)
-    * Math.sqrt(eff("brightness") / 2.2) * radiusMul();
+    * Math.sqrt(eff("brightness") / 2.2) * radiusMul() * runRadiusMul();
 }
-const moveSpeed = () => eff("speed") * speedMul();
+const moveSpeed = () => eff("speed") * speedMul() * runSpeedMul();
+
+/* ---------- 판 안의 성장 (레벨업 카드) — 판이 끝나면 사라진다 ---------- */
+const run = {
+  level: 1, xp: 0, cards: {}, queue: [], choosing: false, picks: [],
+  kills: 0, time: 0, shield: 0, shieldT: 0, flashCd: 0, invuln: 0, extraCells: 0,
+};
+const lvOf = (k) => run.cards[k] || 0;
+const runRadiusMul = () => 1 + 0.10 * lvOf("wick");
+const runSpeedMul = () => 1 + 0.12 * lvOf("wind");
+const runGainMul = () => 1 + 0.15 * lvOf("harvest");
 
 /* =========================================================
    2. 맵 정의
@@ -1027,6 +1119,30 @@ const AudioSys = (() => {
     },
     click() {
       tone({ freq: semi(cur.root, 26), dur: 0.09, type: "triangle", gain: 0.04, attack: 0.004 });
+    },
+    kill() {  // 그림자 소멸 — 짧은 하강음
+      tone({ freq: semi(cur.root, 31), to: semi(cur.root, 19), dur: 0.16, type: "triangle", gain: 0.05, attack: 0.004 });
+    },
+    hurt() {  // 그림자에 닿음 — 낮고 거친 소리
+      tone({ freq: semi(cur.root, 0), to: semi(cur.root, -12), dur: 0.35, type: "sawtooth", gain: 0.06, attack: 0.004 });
+      swoosh({ dur: 0.3, gain: 0.06, f0: 900, f1: 120, q: 0.7 });
+    },
+    shieldBreak() {
+      tone({ freq: semi(cur.root, 36), to: semi(cur.root, 24), dur: 0.3, type: "square", gain: 0.04 });
+    },
+    levelUp() {  // 카드 선택 — 상승 아르페지오
+      [0, 4, 7, 12].forEach((n, k) => {
+        tone({ freq: semi(cur.root, n + 24), dur: 0.5, type: "triangle", gain: 0.06, at: ctx.currentTime + k * 0.06 });
+      });
+    },
+    flash() {  // 섬광 — 넓게 퍼지는 쉬익 + 고음
+      swoosh({ dur: 0.6, gain: 0.11, f0: 3000, f1: 300, q: 0.6 });
+      tone({ freq: semi(cur.root, 36), to: semi(cur.root, 43), dur: 0.45, type: "sine", gain: 0.07 });
+    },
+    lantern() {  // 등불 점화
+      [7, 12, 19].forEach((n, k) => {
+        tone({ freq: semi(cur.root, n + 24), dur: 0.9, type: "sine", gain: 0.06, at: ctx.currentTime + k * 0.09 });
+      });
     },
     pickup() {  // 버프 획득 — 밝은 두 음
       tone({ freq: semi(cur.root, 28), dur: 0.14, type: "triangle", gain: 0.07 });
@@ -2275,7 +2391,7 @@ function applyBuff(type) {
   if (type === "time") {
     bonusTime += 3.0;                    // 즉시 지속시간 연장
   } else {
-    activeBuffs[type] = def.dur;         // 갱신(중첩 대신 시간 리셋)
+    activeBuffs[type] = def.dur * (1 + 0.2 * lvOf("luck"));   // 갱신(중첩 대신 시간 리셋)
   }
   AudioSys.sfx.pickup();
   spawnBuffPop(def);
@@ -2292,7 +2408,7 @@ function updateBuffs(delta, litR) {
   buffSpawnIn -= delta;
   if (buffSpawnIn <= 0) {
     spawnOneBuff();
-    buffSpawnIn = 0.5 + Math.random() * (BUFF_SPAWN_MAX - 0.5);
+    buffSpawnIn = (0.5 + Math.random() * (BUFF_SPAWN_MAX - 0.5)) / (1 + 0.2 * lvOf("luck"));
   }
 
   // 빛이 스쳐 지나가도 흡수되도록 넉넉하게 (좁으면 실제로 거의 줍지 못한다)
@@ -2520,7 +2636,7 @@ function renderBuffHUD() {
     if (!el) return;
     const d = BUFF_TYPES[k];
     el.querySelector(".btSec").textContent = activeBuffs[k].toFixed(1) + "s";
-    el.querySelector(".btBar > i").style.width = Math.max(0, (activeBuffs[k] / d.dur) * 100) + "%";
+    el.querySelector(".btBar > i").style.width = Math.min(100, Math.max(0, (activeBuffs[k] / d.dur) * 100)) + "%";
   });
   if (bonusTime > 0) {
     const el = buffTimers.querySelector('[data-k="__time"]');
@@ -2572,6 +2688,25 @@ function drawMinimap() {
     miniCtx.fillRect(mx - 1.5, my - 1.5, 3, 3);
   });
 
+  // 등불은 어둠 속에서도 희미하게 보이므로 항상 표시한다(찾아갈 목표)
+  lanterns.forEach((ln) => {
+    const [mx, my] = toMini(ln.x, ln.z);
+    miniCtx.save();
+    miniCtx.translate(mx, my); miniCtx.rotate(Math.PI / 4);
+    miniCtx.fillStyle = ln.lit ? "#ffe59a" : "rgba(255,229,154,0.25)";
+    miniCtx.strokeStyle = "#ffe59a"; miniCtx.lineWidth = 1;
+    miniCtx.fillRect(-2.6, -2.6, 5.2, 5.2); miniCtx.strokeRect(-2.6, -2.6, 5.2, 5.2);
+    miniCtx.restore();
+  });
+  // 빛 안에 들어온 그림자만 보인다
+  const seeR = lightRadius() * power;
+  miniCtx.fillStyle = "#b07cff";
+  shadows.forEach((sh) => {
+    if (sh.dying > 0 || Math.hypot(sh.x - lightXZ.x, sh.z - lightXZ.z) > seeR) return;
+    const [mx, my] = toMini(sh.x, sh.z);
+    miniCtx.fillRect(mx - 1, my - 1, 2, 2);
+  });
+
   // 현재 빛 위치
   const [lx, ly] = toMini(lightXZ.x, lightXZ.z);
   miniCtx.beginPath();
@@ -2584,12 +2719,17 @@ function drawMinimap() {
    6.5 저장 / 불러오기 (localStorage) + 개발자 패널
    ========================================================= */
 // v2: 렌더가 판마다 초기화되므로 격자를 더 이상 저장하지 않는다(기록만 남긴다)
-const SAVE_KEY = "sarajin-taeyang-v2";
+// v3: 판 안의 게임(그림자·레벨업) 기록을 더했다. v2 저장은 그대로 읽어 v3 로 옮긴다.
+//     옛 v2 키는 지우지 않는다 — 문제가 생겨 되돌려도 예전 진행이 남아 있게.
+const SAVE_KEY = "sarajin-taeyang-v3";
+const OLD_SAVE_KEY_V2 = "sarajin-taeyang-v2";
+const records = { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, cardsSeen: [] };
 
 function saveGame() {
   try {
     const data = {
-      v: 2,
+      v: 3,
+      records: { ...records, cardsSeen: [...records.cardsSeen] },
       currency: Math.floor(currencyTotal),
       levels: Object.fromEntries(Object.keys(stats).map((k) => [k, stats[k].level])),
       currentMap,
@@ -2608,10 +2748,11 @@ function saveGame() {
 
 function loadGame() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    let raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) raw = localStorage.getItem(OLD_SAVE_KEY_V2);   // v2 → v3 이전
     if (!raw) return false;
-    const d = JSON.parse(raw);
-    if (!d || d.v !== 2) return false;
+    const d = migrateSave(JSON.parse(raw));
+    if (!d) return false;
 
     currencyTotal = d.currency || 0;
     Object.keys(stats).forEach((k) => {
@@ -2642,8 +2783,27 @@ function loadGame() {
   } catch (e) { return false; }
 }
 
+/** 저장 데이터를 현재 형식(v3)으로 맞춘다. 읽을 수 없으면 null */
+function migrateSave(d) {
+  if (!d || typeof d !== "object") return null;
+  if (d.v === 2) {
+    // v2 → v3: 진행(재화·스탯·맵)은 그대로, 새 기록 칸만 비워서 만든다
+    d = { ...d, v: 3, records: { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, cardsSeen: [] } };
+  }
+  if (d.v !== 3) return null;
+  const r = d.records || {};
+  records.kills = Number.isFinite(r.kills) ? r.kills : 0;
+  records.bestKills = Number.isFinite(r.bestKills) ? r.bestKills : 0;
+  records.bestLevel = Number.isFinite(r.bestLevel) ? r.bestLevel : 1;
+  records.rounds = Number.isFinite(r.rounds) ? r.rounds : 0;
+  records.cardsSeen = Array.isArray(r.cardsSeen) ? r.cardsSeen.filter((k) => typeof k === "string") : [];
+  return d;
+}
+
 function resetSave() {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(OLD_SAVE_KEY_V2); } catch (e) {}
+  Object.assign(records, { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, cardsSeen: [] });
+  resetRun();
   Object.keys(stats).forEach((k) => { stats[k].level = 0; });
   currencyTotal = 0;
   mapState.forEach((st, i) => {
@@ -2695,7 +2855,7 @@ function devPaint(frac) {
    ========================================================= */
 const uiRoot = $("ui");
 const helpPanel = $("helpPanel"), helpToggle = $("helpToggle");
-const modalPanels = [introPanel, overPanel, resultPanel, $("pausePanel")];
+const modalPanels = [introPanel, overPanel, resultPanel, $("pausePanel"), $("cardPanel")];
 
 function syncModal() {
   const open = modalPanels.some((p) => p && !p.hidden);
@@ -2752,8 +2912,10 @@ const isLive = () => phase === "rising" || phase === "holding" || phase === "fad
 function setPaused(on) {
   if (on === paused) return;
   if (on && !isLive()) return;        // 라운드 중에만 의미가 있다
+  if (on && run.choosing) return;     // 카드 고르는 중에는 이미 멈춰 있다
   paused = on;
   keys.clear();                       // 재개 시 빛이 갑자기 흐르지 않게
+  releaseJoystick();
   pauseBtn.textContent = paused ? "▶" : "⏸";
   if (paused) {
     pauseMap.textContent = MAPS[currentMap].name;
@@ -2786,6 +2948,8 @@ $("pauseQuitBtn").addEventListener("click", () => {
 
 /** 라운드를 보상 없이 중단하고 대기 상태로 되돌린다 */
 function abandonRound() {
+  clearRunObjects();
+  resetRun();
   phase = "ready";
   power = 0;
   roundCurrency = 0;
@@ -2879,6 +3043,7 @@ devPanel.addEventListener("click", (e) => {
     syncCoverTexture(currentMap); drawMinimap();
   }
   else if (act === "uicheck") { runUiOverlapCheck(); return; }
+  else if (act === "levelup") { if (phase === "holding") gainXp(xpNeed() - run.xp + 0.01); return; }
   else if (act === "reset") { resetSave(); saveGame(); return; }
 
   buildShopRows();
@@ -3085,6 +3250,9 @@ function launch() {
   bonusTime = 0;
   activeBuffs = {};
   litMemory.clear();          // 이 판에서 드러낸 기억은 새로 시작
+  clearRunObjects();
+  resetRun();
+  placeLanterns();
   // 매 판 중앙에서 다시 출발하고, 밝혔던 땅도 0 으로 되돌린다.
   // (한 판에 80% 를 밝힐 만큼 성장하는 것이 이 게임의 목표다)
   lightXZ.x = 0; lightXZ.z = 0;
@@ -3113,8 +3281,16 @@ function endRound() {
   clearTimeout(moveHintTimer);
   moveHint.classList.add("hide");
   clearBuffItems();
+  clearRunObjects();
+  cardPanel.hidden = true;
+  run.choosing = false; run.queue = [];
+  releaseJoystick();
   AudioSys.sfx.roundEnd();
   currencyTotal += roundCurrency;
+  records.kills += run.kills;
+  records.rounds += 1;
+  records.bestKills = Math.max(records.bestKills, run.kills);
+  records.bestLevel = Math.max(records.bestLevel, run.level);
 
   const st = mapState[currentMap];
   const cov = coverageOf(currentMap);
@@ -3168,6 +3344,10 @@ function showOverPanel(cov, gain, newCoverRecord, newGainRecord) {
   if (newGainRecord) badge(ovBestGain.parentElement);
   if (newCoverRecord) badge(ovBestCover.parentElement);
 
+  const picked = Object.keys(run.cards).map((k) => `${CARDS[k].icon}${CARDS[k].evo ? "" : run.cards[k]}`).join(" ");
+  $("overRun").innerHTML = `처치한 그림자 <b>${run.kills}</b> · 빛 레벨 <b>${run.level}</b>` +
+    (picked ? `<br>고른 카드 ${picked}` : "");
+
   const next = currentMap + 1;
   overGoal.innerHTML = cov >= CLEAR_AT
     ? (next < MAPS.length
@@ -3181,6 +3361,7 @@ function showOverPanel(cov, gain, newCoverRecord, newGainRecord) {
 
 /** 판이 끝난 상태를 대기 상태로 되돌린다(밝힌 땅도 0으로). 패널 표시는 호출자가 정한다 */
 function resetForNextRound() {
+  resetRun();
   phase = "ready";
   power = 0;
   roundCurrency = 0;
@@ -3246,6 +3427,14 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyQ" && !e.repeat) { tapDevKey(); return; }
   if (e.code === "F2" && devUnlocked) { e.preventDefault(); devPanel.hidden = !devPanel.hidden; return; }
   if (paused) return;                                                // 정지 중엔 조작 차단
+  if (run.choosing) {                                                // 카드 고르기: 1·2·3
+    const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
+    if (m) { e.preventDefault(); const b = cardRow.children[+m[1] - 1]; if (b) pickCard(b.dataset.k); }
+    return;
+  }
+  if ((e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") && !e.repeat) {
+    e.preventDefault(); doFlash(); return;
+  }
   if (e.code === "Space") { e.preventDefault(); launch(); return; }
   if (MOVE_KEYS[e.code]) { e.preventDefault(); keys.add(e.code); }   // 방향키 스크롤 차단
 });
@@ -3374,6 +3563,7 @@ function applyVisuals(p, coverage) {
   const dist = Math.max(38, frameR * 2.3 + frameY * 0.5);
   const hgt = Math.max(24, frameR * 1.35 + frameY * 0.6);
   camTarget.set(lightXZ.x, hgt, lightXZ.z + dist);
+  camera.position.sub(camShakeOff);          // 지난 프레임의 흔들림을 빼고 따라간다
   if (camReady) camera.position.lerp(camTarget, 0.09);
   else { camera.position.copy(camTarget); camReady = true; }
 
@@ -3388,6 +3578,12 @@ function applyVisuals(p, coverage) {
   }
   lookTarget.set(lightXZ.x, 2 + lightY * 0.18 + p * 1.2, lightXZ.z);
   camera.lookAt(lookTarget);
+  // 흔들림은 시선을 정한 뒤 위치에만 더한다(화면이 통째로 흔들리는 느낌)
+  if (shakeAmt > 0.001) {
+    const k = shakeAmt * shakeAmt * (1.2 + frameR / 14);
+    camShakeOff.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k * 0.6, (Math.random() - 0.5) * k);
+  } else camShakeOff.set(0, 0, 0);
+  camera.position.add(camShakeOff);
 }
 
 function updateMotes(delta, p, coverage) {
@@ -3409,6 +3605,553 @@ function updateMotes(delta, p, coverage) {
   }
   moteGeo.attributes.position.needsUpdate = true;
 }
+
+/* =========================================================
+   8.5 판 안의 게임 — 그림자 · 빛 조각 · 레벨업 카드 · 등불 · 섬광
+   레퍼런스(구조만): 뱀파이어 서바이버·메가봉크(판 안 3택1, 신전 충전),
+   볼 x 핏(두 카드를 Lv3 까지 올리면 진화)
+   ========================================================= */
+const AREA_XP = 0.004;          // 새로 밝힌 면적 1 당 경험치
+const CARD_MAX = 5;
+const EVO_NEED = 3;             // 진화에 필요한 재료 카드 레벨
+const SHADOW_MAX = 45;
+const FLASH_CD = 9;             // 섬광 기본 대기시간(초)
+const LANTERN_CHARGE = 1.8;     // 등불에 불이 붙기까지 비춰야 하는 시간(초)
+const shieldCd = (l) => Math.max(5, 14 - l * 2);
+const xpNeed = () => 3 + run.level * 3;
+
+const CARDS = {
+  wick:    { icon: "🕯", name: "심지 확장",  desc: (l) => `밝히는 범위 +${l * 10}%` },
+  wind:    { icon: "🍃", name: "바람결",     desc: (l) => `이동 속도 +${l * 12}%` },
+  burn:    { icon: "🔥", name: "태우는 빛",  desc: (l) => `빛 안 그림자가 받는 피해 +${l * 30}%` },
+  glass:   { icon: "⏳", name: "모래시계",   desc: () => `지금 바로 지속시간 +2.5초`, instant: true },
+  magnet:  { icon: "🧲", name: "끌어당김",   desc: (l) => `빛 조각을 끌어오는 거리 +${l * 40}%` },
+  harvest: { icon: "🌾", name: "수확",       desc: (l) => `이번 판에 얻는 빛 +${l * 15}%` },
+  shield:  { icon: "🛡", name: "빛의 막",    desc: (l) => `그림자를 한 번 막아 줌, ${shieldCd(l)}초마다 다시 생김` },
+  flashcd: { icon: "⚡", name: "섬광 충전",  desc: (l) => `섬광 대기시간 -${l * 15}%` },
+  flashsz: { icon: "💥", name: "섬광 확산",  desc: (l) => `섬광 범위 +${l * 20}%` },
+  orbit:   { icon: "🌙", name: "위성 빛",    desc: (l) => `빛 주위를 돌며 그림자를 태우는 작은 빛 ${l}개`, max: 3 },
+  will:    { icon: "💎", name: "굳은 의지",  desc: (l) => `그림자에 닿아 잃는 시간 -${l * 15}%` },
+  absorb:  { icon: "✨", name: "빛 흡수",    desc: (l) => `그림자를 없앨 때마다 지속시간 +${(l * 0.15).toFixed(2)}초` },
+  luck:    { icon: "🍀", name: "행운",       desc: (l) => `아이템이 ${l * 20}% 더 자주 나오고 더 오래 감` },
+  // 진화 카드 — 재료 두 장이 모두 Lv3 이상이면 다음 선택지에 반드시 하나 끼어든다
+  sun:     { icon: "☀", name: "작은 태양",  desc: () => `빛 안 그림자 피해 ×2, 그림자가 크게 느려짐`, evo: ["burn", "wick"], max: 1 },
+  eclipse: { icon: "🌑", name: "일식 섬광",  desc: () => `섬광이 그림자를 3초 묶고 주변 땅을 한꺼번에 밝힘`, evo: ["flashcd", "flashsz"], max: 1 },
+  swarm:   { icon: "✴", name: "별무리",     desc: () => `위성 빛이 두 배로, 위성이 빛 조각도 주워 옴`, evo: ["orbit", "magnet"], max: 1 },
+};
+const evoOf = (k) => Object.keys(CARDS).find((e) => CARDS[e].evo && CARDS[e].evo.includes(k));
+
+let shadows = [], shards = [], lanterns = [], orbs = [], rings = [];
+let shadowSpawnIn = 0;
+let hitstop = 0, shakeAmt = 0, vignetteAmt = 0, flashAmt = 0;
+const camShakeOff = new THREE.Vector3();
+
+let runGeos = null;
+function ensureRunGeos() {
+  if (runGeos) return runGeos;
+  runGeos = {
+    shadow: new THREE.IcosahedronGeometry(0.9, 1),
+    eye: new THREE.SphereGeometry(0.13, 8, 6),
+    shard: new THREE.OctahedronGeometry(0.42, 0),
+    orb: new THREE.SphereGeometry(0.42, 12, 10),
+    post: new THREE.CylinderGeometry(0.35, 0.55, 2.2, 7),
+    flame: new THREE.SphereGeometry(0.55, 12, 10),
+    ring: new THREE.RingGeometry(0.92, 1, 48),
+    bubble: new THREE.SphereGeometry(1, 18, 14),
+  };
+  return runGeos;
+}
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xc490ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const shardMat = new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const orbMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+const postMat = new THREE.MeshStandardMaterial({ color: 0x2a2620, roughness: 0.95 });
+const bubbleMat = new THREE.MeshBasicMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+const shieldBubble = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), bubbleMat);
+scene.add(shieldBubble);
+
+function resetRun() {
+  Object.assign(run, {
+    level: 1, xp: 0, cards: {}, queue: [], choosing: false, picks: [],
+    kills: 0, time: 0, shield: 0, shieldT: 0, flashCd: 0, invuln: 0, extraCells: 0,
+  });
+  shadowSpawnIn = 1.2;
+  renderCardIcons();
+}
+
+function clearRunObjects() {
+  [...shadows, ...shards, ...lanterns, ...orbs, ...rings].forEach((o) => {
+    scene.remove(o.mesh);
+    if (o.ownMat) o.mesh.material.dispose();
+    if (o.flameMat) o.flameMat.dispose();
+  });
+  shadows = []; shards = []; lanterns = []; orbs = []; rings = [];
+  bubbleMat.opacity = 0;
+}
+
+/* ---------- 그림자 ---------- */
+function spawnShadow() {
+  if (shadows.length >= SHADOW_MAX) return;
+  const cfg = MAPS[currentMap];
+  const g = ensureRunGeos();
+  const R = Math.max(6, lightRadius());
+  const a = Math.random() * Math.PI * 2;
+  const dist = R * 1.15 + 4 + Math.random() * 8;     // 빛 바로 바깥 어둠에서 나타난다
+  let x = lightXZ.x + Math.cos(a) * dist, z = lightXZ.z + Math.sin(a) * dist;
+  const d = Math.hypot(x, z);
+  if (d > cfg.radius * 0.98) { const k = (cfg.radius * 0.98) / d; x *= k; z *= k; }
+
+  const tier = 1 + currentMap * 0.6 + run.time / 35;     // 맵과 판 경과 시간에 따라 단단해진다
+  const big = Math.random() < Math.min(0.22, run.time / 110);
+  const hp = (big ? 4 : 1) * 2.2 * tier;
+  const size = (big ? 1.7 : 1) * (0.85 + Math.random() * 0.3);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0x07050c, roughness: 0.85, emissive: 0x1a0830, transparent: true, opacity: 1,
+  });
+  const mesh = new THREE.Mesh(g.shadow, mat);
+  [-0.32, 0.32].forEach((ex) => {
+    const eye = new THREE.Mesh(g.eye, eyeMat);
+    eye.position.set(ex, 0.18, 0.78);
+    mesh.add(eye);
+  });
+  mesh.scale.setScalar(size);
+  mesh.position.set(x, 0.9 * size, z);
+  scene.add(mesh);
+  shadows.push({
+    mesh, ownMat: true, x, z, hp, maxHp: hp, big, size,
+    spd: (big ? 1.7 : 2.5) + currentMap * 0.35,
+    hurt: 0, stun: 0, dying: 0, kx: 0, kz: 0, seed: Math.random() * 6.28,
+  });
+}
+
+const burnDps = () => 2.4 * Math.sqrt(eff("brightness") / 2.2) * (1 + 0.3 * lvOf("burn")) * (lvOf("sun") ? 2 : 1);
+
+function damageShadow(s, dmg, burst) {
+  if (s.dying > 0) return;
+  s.hp -= dmg;
+  s.hurt = Math.min(1, s.hurt + (burst ? 1 : dmg * 0.5));
+  if (s.hp <= 0) killShadow(s);
+}
+
+function killShadow(s) {
+  s.dying = 0.35;
+  run.kills++;
+  dropShard(s.x, s.z, s.big ? 4 : 1);
+  if (lvOf("absorb")) bonusTime += 0.15 * lvOf("absorb");
+  const gain = (s.big ? 6 : 1.5) * (1 + currentMap * 0.5) * gainMul() * runGainMul();
+  roundCurrency += gain;
+  popAccum += gain;
+  AudioSys.sfx.kill();
+  shake(s.big ? 0.4 : 0.14);
+  if (s.big) hitstop = Math.max(hitstop, 0.05);
+}
+
+function hitPlayer(s, nx, nz) {
+  s.kx = -nx * 16; s.kz = -nz * 16; s.stun = 0.6;     // 부딪힌 그림자는 튕겨 나간다
+  run.invuln = 0.8;
+  if (run.shield > 0) {
+    run.shield = 0;
+    run.shieldT = shieldCd(lvOf("shield"));
+    AudioSys.sfx.shieldBreak();
+    shake(0.3);
+    floatText("막음!", "#9fe3ff");
+    return;
+  }
+  const loss = 1.5 * (1 - 0.15 * lvOf("will"));
+  bonusTime -= loss;
+  hitstop = Math.max(hitstop, 0.09);
+  shake(0.6);
+  vignetteAmt = 1;
+  AudioSys.sfx.hurt();
+  floatText(`-${loss.toFixed(1)}초`, "#ff8aa8");
+}
+
+function updateShadows(delta, litR) {
+  const holding = phase === "holding";
+  if (holding) {
+    shadowSpawnIn -= delta;
+    if (shadowSpawnIn <= 0) {
+      spawnShadow();
+      const rate = (0.7 + run.time / 25) * (1 + currentMap * 0.3);   // 초당 생성 수
+      shadowSpawnIn = (0.6 + Math.random() * 0.8) / rate;
+    }
+  }
+  const coreR = 1.2 + eff("size") * 0.4;
+  const slowIn = lvOf("sun") ? 0.3 : 0.6;
+  const dps = burnDps();
+  const damp = Math.pow(0.02, delta);
+  for (let i = shadows.length - 1; i >= 0; i--) {
+    const s = shadows[i];
+    if (s.dying > 0) {               // 소멸 연출: 부풀며 흩어진다
+      s.dying -= delta;
+      s.mesh.material.opacity = Math.max(0, s.dying / 0.35);
+      s.mesh.scale.setScalar(s.size * (1 + (0.35 - s.dying) * 2.2));
+      if (s.dying <= 0) { scene.remove(s.mesh); s.mesh.material.dispose(); shadows.splice(i, 1); }
+      continue;
+    }
+    let dx = lightXZ.x - s.x, dz = lightXZ.z - s.z;
+    const d = Math.hypot(dx, dz) || 1e-6;
+    dx /= d; dz /= d;
+    const inLight = power > 0.3 && d < litR * 0.92;
+    if (s.stun > 0) s.stun -= delta;
+    else if (phase !== "fading") {
+      const v = s.spd * (inLight ? slowIn : 1) * delta;
+      s.x += dx * v; s.z += dz * v;
+    }
+    if (s.kx || s.kz) {
+      s.x += s.kx * delta; s.z += s.kz * delta;
+      s.kx *= damp; s.kz *= damp;
+      if (Math.abs(s.kx) + Math.abs(s.kz) < 0.05) { s.kx = 0; s.kz = 0; }
+    }
+    if (inLight) damageShadow(s, dps * delta, false);
+    if (s.dying <= 0 && holding && run.invuln <= 0 && d < coreR + s.size * 0.6) hitPlayer(s, dx, dz);
+
+    s.hurt = Math.max(0, s.hurt - delta * 4);
+    s.mesh.material.emissive.setRGB(0.10 + s.hurt * 0.9, 0.03 + s.hurt * 0.7, 0.19 + s.hurt * 0.35);
+    s.mesh.position.set(s.x, 0.9 * s.size + Math.sin(gameTime * 3 + s.seed) * 0.12, s.z);
+    s.mesh.rotation.y = Math.atan2(dx, dz);
+    s.mesh.scale.setScalar(s.size * (1 + Math.sin(gameTime * 5 + s.seed) * 0.05));
+  }
+}
+
+/* ---------- 빛 조각(경험치) ---------- */
+function dropShard(x, z, val) {
+  const mesh = new THREE.Mesh(ensureRunGeos().shard, shardMat);
+  mesh.position.set(x, 0.8, z);
+  mesh.scale.setScalar(val > 1 ? 1.5 : 1);
+  scene.add(mesh);
+  shards.push({ mesh, x, z, val, life: 25, pull: false, seed: Math.random() * 6.28 });
+}
+
+function gainXp(v) {
+  if (!(v > 0)) return;
+  run.xp += v;
+  while (run.xp >= xpNeed()) {
+    run.xp -= xpNeed();
+    run.level++;
+    run.queue.push("level");
+  }
+}
+
+function updateShards(delta) {
+  const mag = (3 + lightRadius() * 0.35) * (1 + 0.4 * lvOf("magnet"));
+  const pullSpd = Math.max(16, moveSpeed() * 1.8);
+  for (let i = shards.length - 1; i >= 0; i--) {
+    const it = shards[i];
+    const dx = lightXZ.x - it.x, dz = lightXZ.z - it.z;
+    const d = Math.hypot(dx, dz);
+    if (d < mag) it.pull = true;
+    if (it.pull) {
+      const v = Math.min(d, pullSpd * delta);
+      it.x += (dx / (d || 1)) * v; it.z += (dz / (d || 1)) * v;
+    }
+    it.life -= delta;
+    if (d < 1.3 || it.life <= 0) {
+      if (d < 1.3) gainXp(it.val);
+      scene.remove(it.mesh);
+      shards.splice(i, 1);
+      continue;
+    }
+    it.mesh.position.set(it.x, 0.8 + Math.sin(gameTime * 4 + it.seed) * 0.2, it.z);
+    it.mesh.rotation.y = gameTime * 3 + it.seed;
+  }
+}
+
+/* ---------- 위성 빛 ---------- */
+function syncOrbs() {
+  const want = lvOf("orbit") * (lvOf("swarm") ? 2 : 1);
+  while (orbs.length < want) {
+    const mesh = new THREE.Mesh(ensureRunGeos().orb, orbMat);
+    scene.add(mesh);
+    orbs.push({ mesh, x: 0, z: 0 });
+  }
+}
+
+function updateOrbs(delta, litR) {
+  if (!orbs.length) return;
+  const r = Math.max(3.2, litR * 0.55);
+  const dps = 7 * (1 + currentMap * 0.5) * (1 + 0.3 * lvOf("burn"));
+  orbs.forEach((o, i) => {
+    const a = gameTime * 2.3 + (i / orbs.length) * Math.PI * 2;
+    o.x = lightXZ.x + Math.cos(a) * r;
+    o.z = lightXZ.z + Math.sin(a) * r;
+    o.mesh.position.set(o.x, 1.6, o.z);
+    o.mesh.visible = power > 0.05;
+    if (power < 0.3) return;
+    shadows.forEach((s) => {
+      if (s.dying <= 0 && Math.hypot(s.x - o.x, s.z - o.z) < 1.1 + s.size * 0.6) damageShadow(s, dps * delta, false);
+    });
+    if (lvOf("swarm")) shards.forEach((it) => { if (Math.hypot(it.x - o.x, it.z - o.z) < 2.2) it.pull = true; });
+  });
+}
+
+/* ---------- 등불(신전) — 비춰서 불을 붙이면 카드 한 장 ---------- */
+function placeLanterns() {
+  const cfg = MAPS[currentMap];
+  const g = ensureRunGeos();
+  const n = 2 + Math.min(2, currentMap);
+  const base = Math.random() * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const a = base + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.8;
+    const dist = cfg.radius * (0.35 + Math.random() * 0.5);
+    const x = Math.cos(a) * dist, z = Math.sin(a) * dist;
+    const mesh = new THREE.Mesh(g.post, postMat);
+    mesh.position.set(x, 1.1, z);
+    const flameMat = new THREE.MeshBasicMaterial({
+      color: 0xffe59a, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const flame = new THREE.Mesh(g.flame, flameMat);
+    flame.position.y = 1.6;
+    mesh.add(flame);
+    scene.add(mesh);
+    lanterns.push({ mesh, flame, flameMat, x, z, charge: 0, lit: false, seed: Math.random() * 6.28 });
+  }
+}
+
+function updateLanterns(delta, litR) {
+  const reach = Math.max(3.5, litR * 0.55);
+  lanterns.forEach((ln) => {
+    const d = Math.hypot(ln.x - lightXZ.x, ln.z - lightXZ.z);
+    if (!ln.lit && phase === "holding" && d < reach) {
+      ln.charge += delta / LANTERN_CHARGE;
+      if (ln.charge >= 1) {
+        ln.lit = true;
+        run.queue.push("lantern");
+        AudioSys.sfx.lantern();
+        // 불이 붙은 등불 둘레의 땅이 한꺼번에 밝아진다
+        run.extraCells += paintLight(currentMap, ln.x, ln.z, 7);
+        syncCoverTexture(currentMap);
+        spawnRing(ln.x, ln.z, 9, 0xffe59a);
+      }
+    } else if (!ln.lit) {
+      ln.charge = Math.max(0, ln.charge - delta * 0.25);
+    }
+    const flick = 0.85 + Math.sin(gameTime * 9 + ln.seed) * 0.1 + Math.sin(gameTime * 23 + ln.seed) * 0.05;
+    ln.flameMat.opacity = ln.lit ? 1 : (0.3 + ln.charge * 0.6) * flick;
+    ln.flame.scale.setScalar((ln.lit ? 1.5 : 0.8 + ln.charge * 0.7) * flick);
+  });
+}
+
+/* ---------- 섬광(액티브 스킬) ---------- */
+const flashCdMax = () => FLASH_CD * (1 - 0.15 * lvOf("flashcd")) * (lvOf("eclipse") ? 0.85 : 1);
+
+function doFlash() {
+  if (phase !== "holding" || run.choosing || paused || run.flashCd > 0) return;
+  run.flashCd = flashCdMax();
+  const R = Math.max(6, lightRadius()) * 1.4 * (1 + 0.2 * lvOf("flashsz"));
+  const dmg = 6 * (1 + currentMap * 0.6) * (1 + 0.3 * lvOf("burn"));
+  shadows.forEach((s) => {
+    const dx = s.x - lightXZ.x, dz = s.z - lightXZ.z;
+    const d = Math.hypot(dx, dz) || 1e-6;
+    if (d > R) return;
+    s.kx = (dx / d) * 20; s.kz = (dz / d) * 20;
+    if (lvOf("eclipse")) s.stun = 3;
+    damageShadow(s, dmg, true);
+  });
+  if (lvOf("eclipse")) {
+    run.extraCells += paintLight(currentMap, lightXZ.x, lightXZ.z, R * 0.75);
+    syncCoverTexture(currentMap);
+  }
+  spawnRing(lightXZ.x, lightXZ.z, R, 0xfff2c8);
+  flashAmt = 0.75;
+  shake(0.35);
+  hitstop = Math.max(hitstop, 0.04);
+  AudioSys.sfx.flash();
+}
+
+function spawnRing(x, z, R, color) {
+  const mat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.9, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const mesh = new THREE.Mesh(ensureRunGeos().ring, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, 0.25, z);
+  mesh.scale.setScalar(0.1);
+  scene.add(mesh);
+  rings.push({ mesh, ownMat: true, R, t: 0 });
+}
+
+function updateRings(delta) {
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.t += delta / 0.45;
+    const e = 1 - (1 - Math.min(1, r.t)) ** 3;
+    r.mesh.scale.setScalar(Math.max(0.1, r.R * e));
+    r.mesh.material.opacity = 0.9 * (1 - Math.min(1, r.t));
+    if (r.t >= 1) { scene.remove(r.mesh); r.mesh.material.dispose(); rings.splice(i, 1); }
+  }
+}
+
+/* ---------- 판 안 갱신(updateGame 에서 호출) ---------- */
+function updateRun(delta, litR) {
+  if (phase === "holding") run.time += delta;
+  run.invuln = Math.max(0, run.invuln - delta);
+  run.flashCd = Math.max(0, run.flashCd - delta);
+  if (lvOf("shield") && run.shield <= 0) {
+    run.shieldT -= delta;
+    if (run.shieldT <= 0) run.shield = 1;
+  }
+  updateShadows(delta, litR);
+  updateShards(delta);
+  syncOrbs();
+  updateOrbs(delta, litR);
+  updateLanterns(delta, litR);
+  updateRings(delta);
+
+  // 방패: 빛 구체를 감싸는 옅은 막
+  const sc = flareMesh.scale.x * 0.5 * 2.2;
+  shieldBubble.position.copy(flareMesh.position);
+  shieldBubble.scale.setScalar(sc);
+  bubbleMat.opacity = run.shield > 0 && power > 0.1 ? 0.18 + Math.sin(gameTime * 4) * 0.05 : 0;
+}
+
+/* ---------- 레벨업 카드 ---------- */
+const cardPanel = $("cardPanel"), cardRow = $("cardRow"), cardTitle = $("cardTitle");
+
+function rollCards() {
+  const all = Object.keys(CARDS);
+  const evos = all.filter((k) => CARDS[k].evo && !lvOf(k) && CARDS[k].evo.every((e) => lvOf(e) >= EVO_NEED));
+  const base = all.filter((k) => !CARDS[k].evo && lvOf(k) < (CARDS[k].max || CARD_MAX));
+  for (let i = base.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [base[i], base[j]] = [base[j], base[i]];
+  }
+  return [...evos.slice(0, 1), ...base].slice(0, 3);
+}
+
+function openCards() {
+  const src = run.queue.shift();
+  const picks = rollCards();
+  if (!picks.length) {                 // 모든 카드를 다 올렸으면 빛으로 바꿔 준다
+    roundCurrency += 25 * (1 + currentMap);
+    return;
+  }
+  run.choosing = true;
+  keys.clear();
+  releaseJoystick();
+  cardTitle.textContent = src === "lantern" ? "등불이 타올랐습니다" : `빛 레벨 ${run.level}`;
+  cardRow.innerHTML = picks.map((k, i) => {
+    const c = CARDS[k];
+    const next = lvOf(k) + 1;
+    const lv = c.evo
+      ? `진화 · ${CARDS[c.evo[0]].name} + ${CARDS[c.evo[1]].name}`
+      : (c.instant ? "즉시 효과" : `Lv ${next} / ${c.max || CARD_MAX}`);
+    const ev = evoOf(k);
+    const hint = ev && !lvOf(ev)
+      ? `<div class="cEvo">진화 재료: ${CARDS[ev].evo.map((e) => CARDS[e].name).join(" + ")} 각 Lv${EVO_NEED} → ${CARDS[ev].icon} ${CARDS[ev].name}</div>`
+      : "";
+    return `<button class="cardBtn${c.evo ? " evo" : ""}" data-k="${k}"><kbd>${i + 1}</kbd>` +
+      `<div class="cIcon">${c.icon}</div><div class="cName">${c.name}</div>` +
+      `<div class="cLv">${lv}</div><div class="cDesc">${c.desc(next)}</div>${hint}</button>`;
+  }).join("");
+  cardPanel.hidden = false;
+  AudioSys.sfx.levelUp();
+}
+
+function pickCard(k) {
+  if (!run.choosing || !CARDS[k]) return;
+  const c = CARDS[k];
+  run.cards[k] = lvOf(k) + 1;
+  if (c.instant) bonusTime += 2.5;
+  if (k === "shield") { run.shield = 1; run.shieldT = 0; }
+  if (!records.cardsSeen.includes(k)) records.cardsSeen.push(k);
+  run.picks.push(k);
+  run.choosing = false;
+  cardPanel.hidden = true;
+  AudioSys.sfx.upgrade();
+  if (c.evo) { spawnRing(lightXZ.x, lightXZ.z, 12, 0xd6a4ff); toast(`${c.icon} 진화: ${c.name}`, c.desc(1)); }
+  renderCardIcons();
+}
+
+cardRow.addEventListener("click", (e) => {
+  const b = e.target.closest(".cardBtn");
+  if (b) pickCard(b.dataset.k);
+});
+
+/* ---------- HUD · 화면 연출 ---------- */
+const lvText = $("lvText"), xpText = $("xpText"), xpFill = $("xpFill"), cardIcons = $("cardIcons");
+const objectiveBarEl = $("objectiveBar");
+const flashBtn = $("flashBtn"), hitVignette = $("hitVignette"), flashScreen = $("flashScreen");
+
+function renderCardIcons() {
+  cardIcons.innerHTML = Object.keys(run.cards).map((k) =>
+    `<span class="${CARDS[k].evo ? "evo" : ""}" title="${CARDS[k].name}">${CARDS[k].icon}${CARDS[k].evo ? "" : run.cards[k]}</span>`
+  ).join("");
+}
+
+function renderRunHUD() {
+  lvText.textContent = run.level;
+  xpText.textContent = `${Math.floor(run.xp)} / ${xpNeed()}`;
+  xpFill.style.width = Math.min(100, (run.xp / xpNeed()) * 100) + "%";
+  // 목표 바에 레벨 줄이 생겨 키가 커졌으므로, 버프 게이지는 목표 바 바로 아래에 붙인다
+  const ob = objectiveBarEl.getBoundingClientRect();
+  buffTimers.style.top = Math.round(ob.bottom + 8) + "px";
+  flashBtn.classList.toggle("off", phase !== "holding");
+  const ready = run.flashCd > 0 ? 1 - run.flashCd / flashCdMax() : 1;
+  flashBtn.style.setProperty("--ready", ready.toFixed(3));
+  flashBtn.querySelector("small").textContent = run.flashCd > 0 ? run.flashCd.toFixed(1) + "s" : "E";
+}
+
+function shake(v) { shakeAmt = Math.max(shakeAmt, v); }
+
+function updateScreenFx(delta) {
+  shakeAmt = Math.max(0, shakeAmt - delta * 2.4);
+  vignetteAmt = Math.max(0, vignetteAmt - delta * 1.8);
+  flashAmt = Math.max(0, flashAmt - delta * 2.6);
+  hitVignette.style.opacity = vignetteAmt.toFixed(3);
+  flashScreen.style.opacity = flashAmt.toFixed(3);
+}
+
+/** 빛 위에 잠깐 떠오르는 글자(피해·막음) */
+function floatText(text, color) {
+  const v = new THREE.Vector3(lightXZ.x, flareMesh.position.y + 1.5, lightXZ.z).project(camera);
+  const el = document.createElement("div");
+  el.className = "floatTxt";
+  el.textContent = text;
+  el.style.color = color;
+  el.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + "px";
+  el.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + "px";
+  $("popLayer").appendChild(el);
+  el.animate([
+    { transform: "translate(-50%,-50%) scale(1.3)", opacity: 1 },
+    { transform: "translate(-50%,-160%) scale(1)", opacity: 0 },
+  ], { duration: 900, easing: "ease-out" }).onfinish = () => el.remove();
+}
+
+/* ---------- 터치 조이스틱 · 섬광 버튼 ---------- */
+const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
+const joyBase = $("joyBase"), joyKnob = $("joyKnob");
+const JOY_R = 55;
+
+function releaseJoystick() {
+  joy.id = null; joy.x = 0; joy.y = 0;
+  joyBase.hidden = true; joyKnob.hidden = true;
+}
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse") return;
+  if (!isLive() || paused || run.choosing || joy.id !== null) return;
+  joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.x = 0; joy.y = 0;
+  joyBase.style.left = joyKnob.style.left = e.clientX + "px";
+  joyBase.style.top = joyKnob.style.top = e.clientY + "px";
+  joyBase.hidden = false; joyKnob.hidden = false;
+  try { renderer.domElement.setPointerCapture(e.pointerId); } catch (err) {}
+});
+renderer.domElement.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== joy.id) return;
+  let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
+  const d = Math.hypot(dx, dy);
+  if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
+  const m = Math.min(1, d / JOY_R);
+  const k = m < 0.15 ? 0 : 1;          // 손가락 떨림은 무시하는 아주 작은 중심 영역
+  joy.x = (dx / JOY_R) * k; joy.y = (dy / JOY_R) * k;
+  joyKnob.style.left = (joy.ox + dx) + "px";
+  joyKnob.style.top = (joy.oy + dy) + "px";
+});
+["pointerup", "pointercancel"].forEach((ev) =>
+  renderer.domElement.addEventListener(ev, (e) => { if (e.pointerId === joy.id) releaseJoystick(); })
+);
+flashBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); doFlash(); });
 
 /* =========================================================
    9. 메인 루프
@@ -3438,18 +4181,20 @@ function updateGame(delta) {
     if (t >= 1) { power = 0; applyVisuals(0, coverageOf(currentMap)); endRound(); return; }
   }
 
-  /* ---- 이동: 플레이어가 WASD / 방향키로 빛을 몰고 다닌다 ---- */
+  /* ---- 이동: 플레이어가 WASD / 방향키(또는 터치 조이스틱)로 빛을 몰고 다닌다 ---- */
   if (live) {
     let mx = 0, mz = 0;
     for (const code of keys) {
       const v = MOVE_KEYS[code];
       if (v) { mx += v[0]; mz += v[1]; }
     }
+    mx += joy.x; mz += joy.y;
     if (mx || mz) {
       const len = Math.hypot(mx, mz);
+      const k = len > 1 ? 1 / len : 1;      // 키보드 대각선은 정규화, 조이스틱은 기울인 만큼
       const spd = moveSpeed() * delta;
-      lightXZ.x += (mx / len) * spd;
-      lightXZ.z += (mz / len) * spd;
+      lightXZ.x += mx * k * spd;
+      lightXZ.z += mz * k * spd;
       // 맵 밖으로는 나가지 못한다 — 막힌 순간을 눈과 소리로 알린다
       const d = Math.hypot(lightXZ.x, lightXZ.z);
       if (d > cfg.radius) {
@@ -3472,16 +4217,20 @@ function updateGame(delta) {
     newCells = paintLight(currentMap, lightXZ.x, lightXZ.z, litR);
     if (newCells > 0) syncCoverTexture(currentMap);
   }
+  newCells += run.extraCells;   // 섬광·등불이 한꺼번에 밝힌 칸
+  run.extraCells = 0;
 
   const coverage = coverageOf(currentMap);
 
   if (live) {
     updateBuffs(delta, litR);
+    updateRun(delta, litR);
+    gainXp(newCells * cellSize(currentMap) ** 2 * AREA_XP);
 
     // 재화: 새로 밝힌 면적이 주 수입, 이미 밝힌 곳에 머무는 동안은 소액 트리클
     const cs = cellSize(currentMap);
     const gain = (newCells * cs * cs * NEW_AREA_VALUE
-      + TRICKLE_RATE * Math.sqrt(eff("brightness")) * (0.25 + coverage) * delta) * gainMul();
+      + TRICKLE_RATE * Math.sqrt(eff("brightness")) * (0.25 + coverage) * delta) * gainMul() * runGainMul();
     roundCurrency += gain;
     roundNewCells += newCells;
     popAccum += gain;
@@ -3520,6 +4269,8 @@ function updateGame(delta) {
   coverText.textContent = (coverage * 100).toFixed(1) + "%";
   coverFill.style.width = Math.min(100, coverage * 100) + "%";
   renderBuffHUD();
+  renderRunHUD();
+  if (run.queue.length && !run.choosing && phase === "holding") openCards();
 
   minimapTimer += delta;
   if (minimapTimer >= 0.15) { minimapTimer = 0; drawMinimap(); }
@@ -3543,10 +4294,15 @@ function animate() {
   requestAnimationFrame(animate);
   // 일시정지 중에도 delta 는 소비해야 재개 순간 큰 값이 한꺼번에 적용되지 않는다.
   const delta = Math.min(clock.getDelta(), 0.05);
-  if (!paused) {
-    gameTime += delta;
-    updateGame(delta);
+  // 히트스톱: 아주 잠깐 시간을 멈춰 타격을 느끼게 한다. 카드 고르는 동안도 멈춘다.
+  if (!paused && !run.choosing) {
+    if (hitstop > 0) hitstop -= delta;
+    else {
+      gameTime += delta;
+      updateGame(delta);
+    }
   }
+  updateScreenFx(delta);
   composer.render();
 }
 
@@ -3561,6 +4317,14 @@ updateHUD();
 if (hadSave) toast("이어서 진행합니다", "저장된 진행을 불러왔습니다");
 // 주기적 자동 저장 (창을 그냥 닫아도 최근 상태가 남게)
 setInterval(saveGame, 10000);
+// 모듈 스코프라 콘솔에서 상태가 안 보이므로, 테스트·디버그용 읽기 창을 하나 열어 둔다
+window.__lostSun = {
+  get phase() { return phase; }, get run() { return run; }, get shadows() { return shadows.length; },
+  get lanterns() { return lanterns.map((l) => ({ x: l.x, z: l.z, lit: l.lit })); },
+  get records() { return records; }, get coverage() { return coverageOf(currentMap); },
+  get timeLeft() { return phase === "holding" ? eff("duration") + bonusTime - phaseTime : null; },
+  light: lightXZ, keys, pickCard, doFlash, gainXp,
+};
 addEventListener("beforeunload", saveGame);
 animate();
 </script>
