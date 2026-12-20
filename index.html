@@ -522,6 +522,19 @@
     .buffTimer .btEff { display: none; }
     #flashBtn { width: 62px; height: 62px; }
   }
+  #eclipsePick { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px;
+    background: rgba(120,80,180,0.10); border: 1px solid rgba(190,150,255,0.25); border-radius: 10px; padding: 6px 8px; }
+  #eclipsePick[hidden] { display: none; }
+  #eclipsePick button { margin-top: 0; padding: 6px 10px; font-size: 12px; }
+  #eclInfo { flex: 1; text-align: center; }
+  #eclName { font-weight: bold; color: #e2ccff; font-size: 13.5px; }
+  #eclDesc { font-size: 11px; color: #c9b8e6; margin-top: 2px; }
+  #dawnBtn { width: 100%; margin-top: 6px; background: linear-gradient(180deg, #6a4a22, #3a2812); }
+  #dawnBtn.armed { background: linear-gradient(180deg, #8a3a22, #4a1a10); border-color: #ff9a6a; }
+  #endingPanel { width: min(480px, 94vw); }
+  #sunrise { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: linear-gradient(0deg, rgba(255,170,80,0.0) 35%, rgba(255,190,110,0.55) 80%, rgba(255,220,150,0.8)); }
+  #endingPanel p { font-size: 13px; }
   .floatTxt {
     position: absolute; transform: translate(-50%, -50%); pointer-events: none;
     font-size: 17px; font-weight: bold; white-space: nowrap;
@@ -563,6 +576,7 @@
 
   <div id="hitVignette"></div>
   <div id="flashScreen"></div>
+  <div id="sunrise"></div>
   <div id="joyBase" hidden></div>
   <div id="joyKnob" hidden></div>
   <button id="flashBtn" class="off" title="섬광 (E · Shift)"><span>섬광<small>E</small></span></button>
@@ -596,6 +610,7 @@
     <button data-dev="paint">이 맵 80% 즉시 렌더</button>
     <button data-dev="levelup">판 중 레벨업 (카드)</button>
     <button data-dev="embers">불씨 +50</button>
+    <button data-dev="ending">엔딩 보기</button>
     <button data-dev="wipeMap">이 맵 렌더만 초기화</button>
     <button data-dev="uicheck">UI 겹침 검사</button>
     <button data-dev="reset" class="danger">저장 전체 초기화</button>
@@ -616,6 +631,11 @@
       <button id="typePrev" aria-label="이전 빛">◀</button>
       <div id="typeInfo"><div id="typeName">☀ 태양 조각</div><div id="typeDesc"></div><div id="typeMore"></div></div>
       <button id="typeNext" aria-label="다음 빛">▶</button>
+    </div>
+    <div id="eclipsePick" hidden>
+      <button id="eclPrev" aria-label="이클립스 낮추기">◀</button>
+      <div id="eclInfo"><div id="eclName">🌑 이클립스 0</div><div id="eclDesc"></div></div>
+      <button id="eclNext" aria-label="이클립스 올리기">▶</button>
     </div>
     <button id="launchBtn">빛 쏘아 올리기</button>
     <div class="metaBtns">
@@ -747,11 +767,25 @@
     <button id="rerollBtn" hidden>📚 다시 뽑기</button>
   </div>
 
+  <div class="panel" id="endingPanel" hidden>
+    <h2>태양이 돌아왔습니다</h2>
+    <div class="overSub" id="endingCount"></div>
+    <p>마지막 수정 협곡까지 빛이 닿자, 지평선 너머에서 오래 잠들어 있던 태양이 천천히 몸을 일으킵니다.</p>
+    <p>잊혀진 마을의 굴뚝에 연기가 오르고, 엘프의 숲에 새가 울고, 설원 위로 오로라 대신 아침이 번집니다.</p>
+    <p>당신이 쏘아 올린 작은 빛들이 모여 다시 하루를 만들었습니다.</p>
+    <div class="metaHint" style="margin-top:10px;text-align:left">이제 시작 화면에서 <b>🌑 이클립스</b> 난이도를 고를 수 있고,
+      마을 창의 <b>🌅 새벽</b>에서 처음부터 다시 시작해 영원히 강해질 수 있습니다.</div>
+    <div class="metaBtns">
+      <button id="endingDawn">🌅 새벽 알아보기</button>
+      <button id="endingContinue">계속하기</button>
+    </div>
+  </div>
+
   <div class="panel" id="metaPanel" hidden>
     <button id="metaX" aria-label="닫기">✕</button>
     <h2>되찾은 마을</h2>
     <div class="overSub">보유 🔥 불씨 <b id="metaEmbers">0</b></div>
-    <div id="metaTabs"><button data-tab="village">🏘 마을 재건</button><button data-tab="quest">📜 퀘스트</button></div>
+    <div id="metaTabs"><button data-tab="village">🏘 마을 재건</button><button data-tab="quest">📜 퀘스트</button><button data-tab="dawn">🌅 새벽</button></div>
     <div id="metaBody"></div>
     <button id="metaClose">돌아가기</button>
   </div>
@@ -832,7 +866,7 @@ const gainMul = () => (buffMul("gain") ? 2.0 : 1);
 /** 지면 조명 반경: 크기·높이·밝기 3스탯이 기여하고, 버프가 곱해진다 */
 function lightRadius() {
   return (2.6 + eff("size") * 2.4) * (1 + eff("height") / 11)
-    * Math.sqrt(eff("brightness") / 2.2) * radiusMul() * runRadiusMul() * (lt().radius || 1);
+    * Math.sqrt(eff("brightness") / 2.2) * radiusMul() * runRadiusMul() * (lt().radius || 1) * (ecl(5) ? 0.9 : 1);
 }
 const moveSpeed = () => eff("speed") * speedMul() * runSpeedMul() * (lt().speed || 1);
 
@@ -845,7 +879,9 @@ const run = {
 const lvOf = (k) => run.cards[k] || 0;
 const runRadiusMul = () => 1 + 0.10 * lvOf("wick");
 const runSpeedMul = () => 1 + 0.12 * lvOf("wind");
-const runGainMul = () => (1 + 0.15 * lvOf("harvest")) * (1 + 0.10 * bLv("market"));
+const runGainMul = () => (1 + 0.15 * lvOf("harvest")) * (1 + 0.10 * bLv("market"))
+  * (1 + 0.10 * meta.dawnPts) * (1 + 0.25 * meta.eclipse);
+const ecl = (n) => meta.eclipse >= n;   // 이클립스 단계 n 이상인가
 
 /* ---------- 영구 성장 데이터(마을·빛의 종류) — 함수들이 일찍 참조하므로 여기서 정의 ---------- */
 const meta = {
@@ -855,6 +891,8 @@ const meta = {
   lightType: "sun",
   types: ["sun"],            // 해금한 빛의 종류
   cards: ["wick", "wind", "burn", "glass", "magnet", "harvest", "flashcd", "flashsz"],  // 해금한 카드
+  dawns: 0, dawnPts: 0, cycleEarned: 0,   // 새벽(환생) — 맞은 횟수, 여명 점수, 이번 주기에 모은 빛
+  eclipse: 0,                             // 이클립스 난이도 단계(0~5)
 };
 const META_DEFAULT = JSON.parse(JSON.stringify(meta));
 const bLv = (k) => meta.village[k] || 0;
@@ -2849,8 +2887,8 @@ function drawMinimap() {
 //     옛 v2 키는 지우지 않는다 — 문제가 생겨 되돌려도 예전 진행이 남아 있게.
 const SAVE_KEY = "sarajin-taeyang-v3";
 const OLD_SAVE_KEY_V2 = "sarajin-taeyang-v2";
-const RECORD_KEYS = ["kills", "bestKills", "bestLevel", "rounds", "flashes", "lanternsLit", "evolutions", "noHitRounds"];
-const records = { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, flashes: 0, lanternsLit: 0, evolutions: 0, noHitRounds: 0, cardsSeen: [] };
+const RECORD_KEYS = ["kills", "bestKills", "bestLevel", "rounds", "flashes", "lanternsLit", "evolutions", "noHitRounds", "endings", "bestEclipse"];
+const records = { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, flashes: 0, lanternsLit: 0, evolutions: 0, noHitRounds: 0, endings: 0, bestEclipse: 0, cardsSeen: [] };
 
 function saveGame() {
   try {
@@ -2983,7 +3021,7 @@ function devPaint(frac) {
    ========================================================= */
 const uiRoot = $("ui");
 const helpPanel = $("helpPanel"), helpToggle = $("helpToggle");
-const modalPanels = [introPanel, overPanel, resultPanel, $("pausePanel"), $("cardPanel"), $("metaPanel")];
+const modalPanels = [introPanel, overPanel, resultPanel, $("pausePanel"), $("cardPanel"), $("metaPanel"), $("endingPanel")];
 
 function syncModal() {
   const open = modalPanels.some((p) => p && !p.hidden);
@@ -3171,6 +3209,7 @@ devPanel.addEventListener("click", (e) => {
     syncCoverTexture(currentMap); drawMinimap();
   }
   else if (act === "uicheck") { runUiOverlapCheck(); return; }
+  else if (act === "ending") { if (phase === "ended") showEnding(); else toast("판이 끝난 뒤에 눌러 주세요", ""); return; }
   else if (act === "embers") { meta.embers += 50; renderTypePick(); saveGame(); return; }
   else if (act === "levelup") { if (phase === "holding") gainXp(xpNeed() - run.xp + 0.01); return; }
   else if (act === "reset") { resetSave(); saveGame(); return; }
@@ -3369,7 +3408,7 @@ let roundStartBest = 0;   // 이 판을 시작할 때의 최고 진행률(기록
 
 function launch() {
   if (phase !== "ready") return;
-  if (!$("metaPanel").hidden) return;   // 마을·퀘스트 창이 열려 있으면 뒤에서 판이 시작되지 않게
+  if (!$("metaPanel").hidden || !$("endingPanel").hidden) return;   // 마을·엔딩 창이 열려 있으면 뒤에서 판이 시작되지 않게
   AudioSys.sfx.launch();
   roundStartBest = mapState[currentMap].best;
   phase = "rising";
@@ -3447,7 +3486,10 @@ function endRound() {
   st.best = Math.max(st.best, cov);
   st.bestGain = Math.max(st.bestGain, gain);
 
+  meta.cycleEarned += roundCurrency;
+  if (meta.eclipse > 0 && cov >= CLEAR_AT) records.bestEclipse = Math.max(records.bestEclipse, meta.eclipse);
   showOverPanel(cov, gain, newCoverRecord, newGainRecord);
+  if (run.endingNow) { run.endingNow = false; showEnding(); }
   checkQuests();          // 해금 판정(80% 해금이 이미 반영된 뒤에)
   renderTypePick();       // 시작 화면의 불씨 수·빛 목록을 최신으로
 
@@ -3570,6 +3612,7 @@ muteBtn.addEventListener("click", () => {
 
 addEventListener("keydown", (e) => {
   if (e.code === "Escape" && !metaPanel.hidden) { e.preventDefault(); closeMeta(); return; }
+  if (e.code === "Escape" && !endingPanel.hidden) { e.preventDefault(); closeEnding("over"); return; }
   if (e.code === "Escape") { e.preventDefault(); setPaused(!paused); return; }
   // 개발자 모드 해제용 Q 와 패널 토글 F2 는 일시정지 중에도 받는다
   if (e.code === "KeyQ" && !e.repeat) { tapDevKey(); return; }
@@ -3585,7 +3628,7 @@ addEventListener("keydown", (e) => {
     e.preventDefault(); doFlash(); return;
   }
   // 정산·상점 화면도 키보드만으로 넘길 수 있게 (누르고 있는 키의 반복 입력은 무시)
-  if ((e.code === "Space" || e.code === "Enter") && phase === "ended" && metaPanel.hidden) {
+  if ((e.code === "Space" || e.code === "Enter") && phase === "ended" && metaPanel.hidden && endingPanel.hidden) {
     e.preventDefault();
     if (e.repeat) return;
     if (!overPanel.hidden) $("overAgainBtn").click();
@@ -3859,7 +3902,7 @@ function spawnShadow() {
   const d = Math.hypot(x, z);
   if (d > cfg.radius * 0.98) { const k = (cfg.radius * 0.98) / d; x *= k; z *= k; }
 
-  const tier = 1 + currentMap * 0.6 + run.time / 35;     // 맵과 판 경과 시간에 따라 단단해진다
+  const tier = (1 + currentMap * 0.6 + run.time / 35) * (ecl(1) ? 1.3 : 1);   // 맵·경과 시간·이클립스
   const big = Math.random() < Math.min(0.22, run.time / 110);
   const hp = (big ? 4 : 1) * 2.2 * tier;
   const size = (big ? 1.7 : 1) * (0.85 + Math.random() * 0.3);
@@ -3918,7 +3961,7 @@ function hitPlayer(s, nx, nz) {
     return;
   }
   run.hits++;
-  const loss = 1.5 * (1 - 0.15 * lvOf("will"));
+  const loss = 1.5 * (1 - 0.15 * lvOf("will")) * (ecl(3) ? 1.5 : 1);
   bonusTime -= loss;
   hitstop = Math.max(hitstop, 0.09);
   shake(0.6);
@@ -3933,7 +3976,7 @@ function updateShadows(delta, litR) {
     shadowSpawnIn -= delta;
     if (shadowSpawnIn <= 0) {
       spawnShadow();
-      const rate = (0.7 + run.time / 25) * (1 + currentMap * 0.3);   // 초당 생성 수
+      const rate = (0.7 + run.time / 25) * (1 + currentMap * 0.3) * (ecl(2) ? 1.4 : 1);   // 초당 생성 수
       shadowSpawnIn = (0.6 + Math.random() * 0.8) / rate;
     }
   }
@@ -3986,7 +4029,7 @@ function dropShard(x, z, val) {
 
 function gainXp(v) {
   if (!(v > 0)) return;
-  run.xp += v * (1 + 0.15 * bLv("garden")) * (lt().xp || 1);
+  run.xp += v * (1 + 0.15 * bLv("garden")) * (lt().xp || 1) * (1 + 0.05 * meta.dawnPts);
   while (run.xp >= xpNeed()) {
     run.xp -= xpNeed();
     run.level++;
@@ -4050,7 +4093,7 @@ function updateOrbs(delta, litR) {
 function placeLanterns() {
   const cfg = MAPS[currentMap];
   const g = ensureRunGeos();
-  const n = 2 + Math.min(2, currentMap) + bLv("tower") + (lt().lanterns || 0);
+  const n = Math.max(1, 2 + Math.min(2, currentMap) + bLv("tower") + (lt().lanterns || 0) - (ecl(4) ? 1 : 0));
   const base = Math.random() * Math.PI * 2;
   for (let i = 0; i < n; i++) {
     const a = base + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.8;
@@ -4277,6 +4320,7 @@ function renderRunHUD() {
 function shake(v) { shakeAmt = Math.max(shakeAmt, v); }
 
 function updateScreenFx(delta) {
+  updateEnding(delta);
   shakeAmt = Math.max(0, shakeAmt - delta * 2.4);
   vignetteAmt = Math.max(0, vignetteAmt - delta * 1.8);
   flashAmt = Math.max(0, flashAmt - delta * 2.6);
@@ -4356,7 +4400,10 @@ const QUESTS = [
   { id: "map3",  name: "오로라 설원 열기",            val: () => mapsOpened(),          goal: 3,   reward: { embers: 25 } },
   { id: "bld6",  name: "마을 건물 레벨 합 6",          val: () => Object.values(meta.village).reduce((a, b) => a + b, 0), goal: 6, reward: { embers: 20 } },
   { id: "k300",  name: "그림자 300마리 없애기",       val: () => records.kills,         goal: 300, reward: { embers: 30 } },
-  { id: "end",   name: "수정 협곡까지 밝혀 태양 되찾기", val: () => (mapState[MAPS.length - 1].cleared ? 1 : 0), goal: 1, reward: { embers: 50 } },
+  { id: "end",   name: "수정 협곡까지 밝혀 태양 되찾기", val: () => Math.max(records.endings, mapState[MAPS.length - 1].cleared ? 1 : 0), goal: 1, reward: { embers: 50 } },
+  { id: "dawn1", name: "첫 새벽 맞이하기",            val: () => meta.dawns,            goal: 1,   reward: { embers: 30 } },
+  { id: "ecl3",  name: "이클립스 3 이상에서 한 판 80%",  val: () => records.bestEclipse,  goal: 3,   reward: { embers: 40 } },
+  { id: "ecl5",  name: "이클립스 5에서 한 판 80%",       val: () => records.bestEclipse,  goal: 5,   reward: { embers: 80 } },
 ];
 const mapsOpened = () => mapState.filter((s) => s.unlocked).length;
 
@@ -4381,7 +4428,7 @@ function checkQuests() {
 
 /** 판이 끝날 때 얻는 불씨 */
 function embersForRound() {
-  return Math.max(1, Math.floor(run.kills / 6) + run.lanternsLit * 2 + Math.floor(run.level / 3));
+  return Math.max(1, Math.floor(run.kills / 6) + run.lanternsLit * 2 + Math.floor(run.level / 3)) + meta.eclipse;
 }
 
 function loadMeta(m) {
@@ -4398,6 +4445,8 @@ function loadMeta(m) {
   if (Array.isArray(m.types)) meta.types = [...new Set(["sun", ...m.types.filter((t) => LIGHT_TYPES[t])])];
   if (Array.isArray(m.cards)) meta.cards = [...new Set([...META_DEFAULT.cards, ...m.cards.filter((c) => CARDS[c] && !CARDS[c].evo)])];
   if (LIGHT_TYPES[m.lightType] && meta.types.includes(m.lightType)) meta.lightType = m.lightType;
+  ["dawns", "dawnPts", "cycleEarned"].forEach((k) => { if (Number.isFinite(m[k]) && m[k] >= 0) meta[k] = m[k]; });
+  if (Number.isInteger(m.eclipse)) meta.eclipse = Math.max(0, Math.min(5, m.eclipse));
 }
 
 /* ---------- 마을·퀘스트 패널 ---------- */
@@ -4421,9 +4470,12 @@ function closeMeta() {
 }
 
 function renderMeta() {
+  if (metaTab !== "dawn") dawnArmed = false;
   metaEmbers.textContent = meta.embers;
   metaPanel.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === metaTab));
-  if (metaTab === "village") {
+  if (metaTab === "dawn") {
+    metaBody.innerHTML = renderDawnTab();
+  } else if (metaTab === "village") {
     metaBody.innerHTML = `<div class="metaHint">판이 끝나면 그림자·등불·레벨에 따라 <b>🔥 불씨</b>를 얻습니다. 지역이 열릴 때마다 새 설계도가 생겨요.</div>` +
       Object.keys(BUILDINGS).map((k) => {
         const b = BUILDINGS[k];
@@ -4456,6 +4508,14 @@ function renderMeta() {
 }
 
 metaBody.addEventListener("click", (e) => {
+  if (e.target.closest("#dawnBtn")) {
+    if (!dawnReady()) return;
+    if (!dawnArmed) { dawnArmed = true; AudioSys.sfx.click(); renderMeta(); return; }
+    dawnArmed = false;
+    doDawn();
+    renderMeta();
+    return;
+  }
   const k = e.target.closest("[data-build]")?.dataset.build;
   if (!k) return;
   const b = BUILDINGS[k], lv = bLv(k);
@@ -4489,6 +4549,7 @@ function renderTypePick() {
   $("typePrev").disabled = owned.length < 2;
   $("typeNext").disabled = owned.length < 2;
   $("embersBadge").textContent = meta.embers;
+  renderEclipsePick();
 }
 function cycleType(dir) {
   const owned = Object.keys(LIGHT_TYPES).filter((k) => meta.types.includes(k));
@@ -4502,6 +4563,131 @@ function cycleType(dir) {
 }
 $("typePrev").addEventListener("click", () => cycleType(-1));
 $("typeNext").addEventListener("click", () => cycleType(1));
+
+/* =========================================================
+   8.7 엔드게임 — 엔딩 연출 · 새벽(환생) · 이클립스 난이도
+   레퍼런스(구조만): 증분 게임의 환생(진행을 돌려놓고 영구 배율), 하데스 서약·발라트로 스테이크(스스로 올리는 난이도)
+   ========================================================= */
+const ECLIPSES = [
+  { name: "이클립스 0", desc: "기본 난이도" },
+  { name: "이클립스 1", desc: "그림자 체력 +30%" },
+  { name: "이클립스 2", desc: "+ 그림자가 40% 더 많이 나옴" },
+  { name: "이클립스 3", desc: "+ 그림자에 닿으면 잃는 시간 +50%" },
+  { name: "이클립스 4", desc: "+ 등불 1개 줄어듦" },
+  { name: "이클립스 5", desc: "+ 빛 범위 -10%" },
+];
+
+/** 이번 새벽에 받을 여명 점수 — 진행할수록 늘어나 "언제 새벽을 맞을까"를 고르게 한다 */
+function dawnGain() {
+  const cleared = mapState.filter((s) => s.cleared).length;
+  return cleared + Math.floor(Math.sqrt(meta.cycleEarned / 2500));
+}
+const dawnReady = () => mapState.filter((s) => s.cleared).length >= 2;
+
+function doDawn() {
+  const g = dawnGain();
+  meta.dawnPts += g;
+  meta.dawns += 1;
+  meta.cycleEarned = 0;
+  currencyTotal = 0;
+  Object.keys(stats).forEach((k) => { stats[k].level = 0; });
+  mapState.forEach((st, i) => {
+    st.best = 0; st.bestGain = 0; st.cleared = false; st.unlocked = i === 0;
+    st.grid = null; st.lit = 0; st.total = 0;
+  });
+  currentMap = 0; pickerIndex = 0;
+  loadMap(0);
+  AudioSys.setMap?.(0);
+  checkQuests();
+  buildShopRows();
+  renderMapPicker();
+  updateHUD();
+  saveGame();
+  AudioSys.sfx.clear();
+  toast(`🌅 ${meta.dawns}번째 새벽`, `여명 +${g} · 이제 얻는 빛 +${meta.dawnPts * 10}%, 경험치 +${meta.dawnPts * 5}%`);
+}
+
+function renderDawnTab() {
+  const g = dawnGain();
+  const ready = dawnReady();
+  const armed = dawnArmed && ready;
+  return `<div class="metaHint">새벽을 맞으면 <b>빛·강화·지역 진행이 처음으로</b> 돌아갑니다. 마을·퀘스트·빛의 종류·기록은 남고,
+    <b>🌅 여명</b>을 얻어 영원히 강해집니다(여명 1점당 얻는 빛 +10%, 경험치 +5%).
+    지역을 많이 밝히고 빛을 많이 모을수록 여명이 늘어납니다.</div>` +
+    `<div class="metaRow built"><span class="mIcon">🌅</span><span class="mMain"><b>지금 가진 여명 ${meta.dawnPts}</b> · 맞은 새벽 ${meta.dawns}번<br>` +
+    `<span class="mEff">지금 새벽을 맞으면 +${g} (밝힌 지역 ${mapState.filter((s) => s.cleared).length}개, 이번 주기에 모은 빛 ${Math.floor(meta.cycleEarned).toLocaleString()})</span></span></div>` +
+    (ready
+      ? `<button id="dawnBtn" class="${armed ? "armed" : ""}">${armed ? "정말 새벽을 맞을까요? 한 번 더 누르면 진행" : `🌅 새벽 맞이하기 (+${g})`}</button>`
+      : `<div class="metaHint">지역 2곳을 80% 밝히면(엘프의 숲까지) 새벽을 맞을 수 있습니다.</div>`);
+}
+let dawnArmed = false;
+
+/* ---------- 이클립스 고르기(시작 화면, 첫 엔딩 뒤에 열림) ---------- */
+const eclipseOpen = () => records.endings > 0;
+function renderEclipsePick() {
+  const box = $("eclipsePick");
+  box.hidden = !eclipseOpen();
+  if (box.hidden) return;
+  const e = ECLIPSES[meta.eclipse];
+  $("eclName").textContent = `🌑 ${e.name}`;
+  $("eclDesc").textContent = meta.eclipse
+    ? `${e.desc} · 얻는 빛 +${meta.eclipse * 25}%, 불씨 +${meta.eclipse}`
+    : "기본 난이도. 올릴수록 어렵고 보상이 커집니다";
+  $("eclPrev").disabled = meta.eclipse <= 0;
+  $("eclNext").disabled = meta.eclipse >= ECLIPSES.length - 1;
+}
+$("eclPrev").addEventListener("click", () => { if (meta.eclipse > 0) { meta.eclipse--; AudioSys.sfx.click(); renderEclipsePick(); saveGame(); } });
+$("eclNext").addEventListener("click", () => { if (meta.eclipse < ECLIPSES.length - 1) { meta.eclipse++; AudioSys.sfx.click(); renderEclipsePick(); saveGame(); } });
+
+/* ---------- 엔딩 연출 ---------- */
+const endingPanel = $("endingPanel");
+const sunMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0 });
+const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 24), sunMat);
+sunMesh.visible = false;
+scene.add(sunMesh);
+let endingT = -1;
+const sunDir = new THREE.Vector3();
+const sunrise = $("sunrise");
+
+function showEnding() {
+  records.endings++;
+  $("endingCount").textContent = records.endings > 1 ? `${records.endings}번째로 되찾은 태양` : "";
+  $("endingDawn").hidden = false;
+  overPanel.hidden = true;
+  endingPanel.hidden = false;
+  endingT = 0;
+  sunMesh.visible = true;
+  AudioSys.sfx.clear();
+  setTimeout(() => AudioSys.sfx.levelUp(), 700);
+  renderEclipsePick();
+  saveGame();
+}
+
+function updateEnding(delta) {
+  if (endingT < 0) return;
+  endingT += delta;
+  const t = Math.min(1, endingT / 6);
+  const e = 1 - (1 - t) ** 3;
+  // 카메라가 바라보는 방향, 지평선 너머에서 해가 떠오른다
+  sunDir.set(lookTarget.x - camera.position.x, 0, lookTarget.z - camera.position.z).normalize();
+  sunMesh.position.set(lookTarget.x + sunDir.x * 170, -28 + e * 46, lookTarget.z + sunDir.z * 170);
+  sunrise.style.opacity = (Math.min(1, endingT / 2) * 0.55).toFixed(3);
+  sunMat.opacity = Math.min(1, endingT / 1.5);
+  sunMesh.scale.setScalar(1 + Math.sin(endingT * 1.3) * 0.02);
+  flashAmt = Math.max(flashAmt, 0.18 * (1 - t));
+}
+
+function closeEnding(next) {
+  AudioSys.sfx.click();
+  endingPanel.hidden = true;
+  endingT = -1;
+  sunMesh.visible = false;
+  sunrise.style.opacity = "0";
+  if (next === "dawn") { openMeta("dawn", overPanel); }
+  else overPanel.hidden = false;
+}
+$("endingContinue").addEventListener("click", () => closeEnding("over"));
+$("endingDawn").addEventListener("click", () => closeEnding("dawn"));
 
 /* =========================================================
    9. 메인 루프
@@ -4605,6 +4791,7 @@ function updateGame(delta) {
               `새로운 맵 「${MAPS[next].name}」이 열렸습니다`);
       } else {
         toast("✨ 모든 맵을 밝혔습니다!", "태양이 돌아왔습니다");
+        run.endingNow = true;   // 판이 끝나면 엔딩을 보여준다
       }
       saveGame();
     }
@@ -4675,7 +4862,7 @@ window.__lostSun = {
   get lanterns() { return lanterns.map((l) => ({ x: l.x, z: l.z, lit: l.lit })); },
   get records() { return records; }, get coverage() { return coverageOf(currentMap); },
   get timeLeft() { return phase === "holding" ? eff("duration") + bonusTime - phaseTime : null; },
-  light: lightXZ, keys, pickCard, doFlash, gainXp, meta, checkQuests,
+  light: lightXZ, keys, pickCard, doFlash, gainXp, meta, checkQuests, mapState, showEnding, dawnGain,
 };
 addEventListener("beforeunload", saveGame);
 animate();
