@@ -464,6 +464,34 @@
   #hitVignette { position: absolute; inset: 0; pointer-events: none; opacity: 0;
     background: radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(170,20,70,0.6)); }
   #flashScreen { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: #fff6dc; }
+  #typePick { display: flex; align-items: center; gap: 8px; margin: 12px 0 2px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.09); border-radius: 10px; padding: 8px; }
+  #typePick button { margin-top: 0; padding: 8px 12px; font-size: 13px; }
+  #typeInfo { flex: 1; text-align: center; }
+  #typeName { font-weight: bold; color: #ffe9b8; font-size: 15px; }
+  #typeDesc { font-size: 11.5px; color: #d3c8ac; margin-top: 3px; line-height: 1.45; }
+  #typeMore { font-size: 10.5px; color: #8f8670; margin-top: 3px; }
+  .metaBtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .metaBtns button { padding: 8px 14px; font-size: 12.5px; background: linear-gradient(180deg, #2c3448, #191e2c);
+    border-color: rgba(160,190,255,0.35); color: #dfe8ff; }
+  .metaBtns small { color: #ffb37a; }
+  #rerollBtn { padding: 7px 16px; font-size: 12.5px; }
+  #metaPanel { width: min(520px, 94vw); }
+  #metaTabs { display: flex; gap: 6px; justify-content: center; margin: 10px 0 8px; }
+  #metaTabs button { margin-top: 0; padding: 7px 14px; font-size: 12.5px; opacity: 0.6; }
+  #metaTabs button.on { opacity: 1; box-shadow: 0 0 12px rgba(255,210,120,0.35); }
+  #metaBody { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+  .metaHint { font-size: 11.5px; color: #b8cbe0; background: rgba(80,130,180,0.10); border-radius: 8px; padding: 7px 10px; line-height: 1.55; }
+  .metaRow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px;
+    background: rgba(255,255,255,0.04); font-size: 12.5px; color: #e8dec4; }
+  .metaRow.built { background: rgba(255,210,120,0.08); }
+  .metaRow .mIcon { font-size: 20px; width: 26px; text-align: center; }
+  .metaRow .mMain { flex: 1; line-height: 1.45; }
+  .metaRow .mDots { color: #ffcf7a; font-size: 10px; letter-spacing: 1px; }
+  .metaRow .mEff { color: #a9c7b0; font-size: 11.5px; }
+  .metaRow .mNext { color: #8f8670; font-size: 11px; }
+  .metaRow .mProg { color: #c9bb92; font-size: 11.5px; white-space: nowrap; }
+  .metaRow button { margin-top: 0; padding: 6px 10px; font-size: 11.5px; white-space: nowrap; }
   .floatTxt {
     position: absolute; transform: translate(-50%, -50%); pointer-events: none;
     font-size: 17px; font-weight: bold; white-space: nowrap;
@@ -537,6 +565,7 @@
     <button data-dev="unlock">모든 맵 해금</button>
     <button data-dev="paint">이 맵 80% 즉시 렌더</button>
     <button data-dev="levelup">판 중 레벨업 (카드)</button>
+    <button data-dev="embers">불씨 +50</button>
     <button data-dev="wipeMap">이 맵 렌더만 초기화</button>
     <button data-dev="uicheck">UI 겹침 검사</button>
     <button data-dev="reset" class="danger">저장 전체 초기화</button>
@@ -553,7 +582,16 @@
     <h2>사라진 태양(빛)</h2>
     <p>태양이 사라진 세상에 남은 건 당신이 쏘아 올리는 작은 빛뿐입니다.</p>
     <p>빛을 몰고 다니며 어둠에 잠긴 땅을 되찾으세요.</p>
+    <div id="typePick">
+      <button id="typePrev" aria-label="이전 빛">◀</button>
+      <div id="typeInfo"><div id="typeName">☀ 태양 조각</div><div id="typeDesc"></div><div id="typeMore"></div></div>
+      <button id="typeNext" aria-label="다음 빛">▶</button>
+    </div>
     <button id="launchBtn">빛 쏘아 올리기</button>
+    <div class="metaBtns">
+      <button id="introVillageBtn">🏘 마을 재건 <small>🔥<span id="embersBadge">0</span></small></button>
+      <button id="introQuestBtn">📜 퀘스트</button>
+    </div>
   </div>
 
   <div id="helpPanel" hidden>
@@ -604,6 +642,13 @@
          맵 어딘가의 <b>등불</b>을 비춰 불을 붙여도 카드를 고를 수 있어요.
          같은 짝의 카드 두 장을 Lv3 까지 올리면 <b>진화 카드</b>가 나옵니다.
          카드는 그 판에서만 유지됩니다.</p>
+    </div>
+
+    <div class="hSec">
+      <h4>마을 · 퀘스트 · 빛의 종류</h4>
+      <p>판이 끝나면 <b>🔥 불씨</b>를 얻어 <b>마을</b>을 다시 지을 수 있습니다. 건물은 영원히 남는 강화예요.
+         <b>퀘스트</b>를 마치면 새 카드와 새 <b>빛의 종류</b>가 열립니다. 빛의 종류는 시작 화면에서 고르며,
+         더 센 빛이 아니라 장단점이 다른 빛입니다.</p>
     </div>
   </div>
 
@@ -658,6 +703,10 @@
       💡 <b>이동속도</b>와 <b>지속시간</b>이 한 판에 훑을 수 있는 넓이를 결정합니다.
     </div>
 
+    <div class="metaBtns">
+      <button id="shopVillageBtn">🏘 마을 재건</button>
+      <button id="shopQuestBtn">📜 퀘스트</button>
+    </div>
     <button id="restartBtn">다시 쏘아 올리기</button>
   </div>
 
@@ -665,6 +714,15 @@
     <h2 id="cardTitle">빛이 자랐습니다</h2>
     <div class="overSub" id="cardSub">하나를 고르세요 · 1 · 2 · 3</div>
     <div id="cardRow"></div>
+    <button id="rerollBtn" hidden>📚 다시 뽑기</button>
+  </div>
+
+  <div class="panel" id="metaPanel" hidden>
+    <h2>되찾은 마을</h2>
+    <div class="overSub">보유 🔥 불씨 <b id="metaEmbers">0</b></div>
+    <div id="metaTabs"><button data-tab="village">🏘 마을 재건</button><button data-tab="quest">📜 퀘스트</button></div>
+    <div id="metaBody"></div>
+    <button id="metaClose">돌아가기</button>
   </div>
 
   <div class="panel" id="pausePanel" hidden>
@@ -743,19 +801,56 @@ const gainMul = () => (buffMul("gain") ? 2.0 : 1);
 /** 지면 조명 반경: 크기·높이·밝기 3스탯이 기여하고, 버프가 곱해진다 */
 function lightRadius() {
   return (2.6 + eff("size") * 2.4) * (1 + eff("height") / 11)
-    * Math.sqrt(eff("brightness") / 2.2) * radiusMul() * runRadiusMul();
+    * Math.sqrt(eff("brightness") / 2.2) * radiusMul() * runRadiusMul() * (lt().radius || 1);
 }
-const moveSpeed = () => eff("speed") * speedMul() * runSpeedMul();
+const moveSpeed = () => eff("speed") * speedMul() * runSpeedMul() * (lt().speed || 1);
 
 /* ---------- 판 안의 성장 (레벨업 카드) — 판이 끝나면 사라진다 ---------- */
 const run = {
   level: 1, xp: 0, cards: {}, queue: [], choosing: false, picks: [],
   kills: 0, time: 0, shield: 0, shieldT: 0, flashCd: 0, invuln: 0, extraCells: 0,
+  lanternsLit: 0, hits: 0, rerolls: 0, curSrc: "level", embers: 0,
 };
 const lvOf = (k) => run.cards[k] || 0;
 const runRadiusMul = () => 1 + 0.10 * lvOf("wick");
 const runSpeedMul = () => 1 + 0.12 * lvOf("wind");
-const runGainMul = () => 1 + 0.15 * lvOf("harvest");
+const runGainMul = () => (1 + 0.15 * lvOf("harvest")) * (1 + 0.10 * bLv("market"));
+
+/* ---------- 영구 성장 데이터(마을·빛의 종류) — 함수들이 일찍 참조하므로 여기서 정의 ---------- */
+const meta = {
+  embers: 0,                 // 불씨 — 마을을 짓는 재료(판마다 그림자·등불·레벨로 얻음)
+  village: {},               // 건물 id → 레벨
+  quests: [],                // 완료한 퀘스트 id
+  lightType: "sun",
+  types: ["sun"],            // 해금한 빛의 종류
+  cards: ["wick", "wind", "burn", "glass", "magnet", "harvest", "flashcd", "flashsz"],  // 해금한 카드
+};
+const META_DEFAULT = JSON.parse(JSON.stringify(meta));
+const bLv = (k) => meta.village[k] || 0;
+
+/* 건물: need = 이 지역이 열려야 설계도가 생긴다(지역마다 새 건물) */
+const BUILDINGS = {
+  lighthouse: { icon: "🗼", name: "등대",   max: 2, need: 0, cost: [8, 24],      desc: (l) => `판을 시작하면 카드 ${l}장을 먼저 고름` },
+  well:       { icon: "⛲", name: "우물",   max: 3, need: 0, cost: [6, 16, 34],  desc: (l) => `지속시간 +${l}초` },
+  market:     { icon: "🏪", name: "시장",   max: 3, need: 0, cost: [6, 16, 34],  desc: (l) => `얻는 빛 +${l * 10}%` },
+  forge:      { icon: "⚒", name: "대장간", max: 3, need: 1, cost: [12, 26, 48], desc: (l) => `빛·섬광 피해 +${l * 20}%` },
+  library:    { icon: "📚", name: "도서관", max: 3, need: 1, cost: [12, 26, 48], desc: (l) => `카드 다시 뽑기 판마다 ${l}번` },
+  tower:      { icon: "🏯", name: "망루",   max: 2, need: 2, cost: [18, 40],     desc: (l) => `등불 +${l}개${l >= 1 ? ", 미니맵에 모든 그림자 표시" : ""}` },
+  garden:     { icon: "🌿", name: "정원",   max: 3, need: 2, cost: [18, 34, 60], desc: (l) => `경험치 +${l * 15}%` },
+  shrine:     { icon: "⛩", name: "신전",   max: 1, need: 3, cost: [60],         desc: () => `진화 조건이 Lv3 → Lv2 로 낮아짐` },
+};
+
+/* 빛의 종류 — 서로 장단점이 있는 옆걸음(side-grade) */
+const LIGHT_TYPES = {
+  sun:     { icon: "☀", name: "태양 조각", desc: "기본 빛. 특별한 장단점 없음" },
+  firefly: { icon: "✳", name: "반딧불",   desc: "이동 +35%, 범위 -20%, 바람결 Lv1로 시작", speed: 1.35, radius: 0.8, start: "wind" },
+  candle:  { icon: "🕯", name: "촛불",     desc: "범위 +25%, 태우는 힘 +20%, 이동 -20%", speed: 0.8, radius: 1.25, burn: 1.2 },
+  comet:   { icon: "☄", name: "혜성",     desc: "섬광 대기 -40%, 섬광 확산 Lv1로 시작, 지속시간 -2초", flashCd: 0.6, dur: -2, start: "flashsz" },
+  keeper:  { icon: "🏮", name: "등불지기", desc: "등불 +2개, 등불 카드가 4장 중 선택, 경험치 -15%", lanterns: 2, xp: 0.85, lanternPick: 4 },
+};
+const lt = () => LIGHT_TYPES[meta.lightType] || LIGHT_TYPES.sun;
+
+
 
 /* =========================================================
    2. 맵 정의
@@ -2698,11 +2793,11 @@ function drawMinimap() {
     miniCtx.fillRect(-2.6, -2.6, 5.2, 5.2); miniCtx.strokeRect(-2.6, -2.6, 5.2, 5.2);
     miniCtx.restore();
   });
-  // 빛 안에 들어온 그림자만 보인다
+  // 빛 안에 들어온 그림자만 보인다(망루가 있으면 전부)
   const seeR = lightRadius() * power;
   miniCtx.fillStyle = "#b07cff";
   shadows.forEach((sh) => {
-    if (sh.dying > 0 || Math.hypot(sh.x - lightXZ.x, sh.z - lightXZ.z) > seeR) return;
+    if (sh.dying > 0 || (!bLv("tower") && Math.hypot(sh.x - lightXZ.x, sh.z - lightXZ.z) > seeR)) return;
     const [mx, my] = toMini(sh.x, sh.z);
     miniCtx.fillRect(mx - 1, my - 1, 2, 2);
   });
@@ -2723,13 +2818,15 @@ function drawMinimap() {
 //     옛 v2 키는 지우지 않는다 — 문제가 생겨 되돌려도 예전 진행이 남아 있게.
 const SAVE_KEY = "sarajin-taeyang-v3";
 const OLD_SAVE_KEY_V2 = "sarajin-taeyang-v2";
-const records = { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, cardsSeen: [] };
+const RECORD_KEYS = ["kills", "bestKills", "bestLevel", "rounds", "flashes", "lanternsLit", "evolutions", "noHitRounds"];
+const records = { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, flashes: 0, lanternsLit: 0, evolutions: 0, noHitRounds: 0, cardsSeen: [] };
 
 function saveGame() {
   try {
     const data = {
       v: 3,
       records: { ...records, cardsSeen: [...records.cardsSeen] },
+      meta: JSON.parse(JSON.stringify(meta)),
       currency: Math.floor(currencyTotal),
       levels: Object.fromEntries(Object.keys(stats).map((k) => [k, stats[k].level])),
       currentMap,
@@ -2753,6 +2850,7 @@ function loadGame() {
     if (!raw) return false;
     const d = migrateSave(JSON.parse(raw));
     if (!d) return false;
+    loadMeta(d.meta);      // 조각 2 이전 저장에는 없으므로 기본값으로 시작한다
 
     currencyTotal = d.currency || 0;
     Object.keys(stats).forEach((k) => {
@@ -2792,17 +2890,17 @@ function migrateSave(d) {
   }
   if (d.v !== 3) return null;
   const r = d.records || {};
-  records.kills = Number.isFinite(r.kills) ? r.kills : 0;
-  records.bestKills = Number.isFinite(r.bestKills) ? r.bestKills : 0;
-  records.bestLevel = Number.isFinite(r.bestLevel) ? r.bestLevel : 1;
-  records.rounds = Number.isFinite(r.rounds) ? r.rounds : 0;
+  RECORD_KEYS.forEach((k) => { records[k] = Number.isFinite(r[k]) ? r[k] : (k === "bestLevel" ? 1 : 0); });
   records.cardsSeen = Array.isArray(r.cardsSeen) ? r.cardsSeen.filter((k) => typeof k === "string") : [];
   return d;
 }
 
 function resetSave() {
   try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(OLD_SAVE_KEY_V2); } catch (e) {}
-  Object.assign(records, { kills: 0, bestKills: 0, bestLevel: 1, rounds: 0, cardsSeen: [] });
+  RECORD_KEYS.forEach((k) => { records[k] = k === "bestLevel" ? 1 : 0; });
+  records.cardsSeen = [];
+  loadMeta(null);
+  renderTypePick();
   resetRun();
   Object.keys(stats).forEach((k) => { stats[k].level = 0; });
   currencyTotal = 0;
@@ -2855,7 +2953,7 @@ function devPaint(frac) {
    ========================================================= */
 const uiRoot = $("ui");
 const helpPanel = $("helpPanel"), helpToggle = $("helpToggle");
-const modalPanels = [introPanel, overPanel, resultPanel, $("pausePanel"), $("cardPanel")];
+const modalPanels = [introPanel, overPanel, resultPanel, $("pausePanel"), $("cardPanel"), $("metaPanel")];
 
 function syncModal() {
   const open = modalPanels.some((p) => p && !p.hidden);
@@ -3043,6 +3141,7 @@ devPanel.addEventListener("click", (e) => {
     syncCoverTexture(currentMap); drawMinimap();
   }
   else if (act === "uicheck") { runUiOverlapCheck(); return; }
+  else if (act === "embers") { meta.embers += 50; renderTypePick(); saveGame(); return; }
   else if (act === "levelup") { if (phase === "holding") gainXp(xpNeed() - run.xp + 0.01); return; }
   else if (act === "reset") { resetSave(); saveGame(); return; }
 
@@ -3249,10 +3348,15 @@ function launch() {
   popAccum = 0; popTimer = 0;
   bonusTime = 0;
   activeBuffs = {};
+  bonusTime = bLv("well") + (lt().dur || 0);   // 우물·빛의 종류가 판 길이를 바꾼다
   litMemory.clear();          // 이 판에서 드러낸 기억은 새로 시작
   clearRunObjects();
   resetRun();
   placeLanterns();
+  run.rerolls = bLv("library");
+  if (lt().start) run.cards[lt().start] = 1;
+  for (let i = 0; i < bLv("lighthouse"); i++) run.queue.push("start");
+  renderCardIcons();
   // 매 판 중앙에서 다시 출발하고, 밝혔던 땅도 0 으로 되돌린다.
   // (한 판에 80% 를 밝힐 만큼 성장하는 것이 이 게임의 목표다)
   lightXZ.x = 0; lightXZ.z = 0;
@@ -3291,6 +3395,9 @@ function endRound() {
   records.rounds += 1;
   records.bestKills = Math.max(records.bestKills, run.kills);
   records.bestLevel = Math.max(records.bestLevel, run.level);
+  if (run.hits === 0 && run.time >= 8) records.noHitRounds++;
+  run.embers = embersForRound();
+  meta.embers += run.embers;
 
   const st = mapState[currentMap];
   const cov = coverageOf(currentMap);
@@ -3303,6 +3410,8 @@ function endRound() {
   st.bestGain = Math.max(st.bestGain, gain);
 
   showOverPanel(cov, gain, newCoverRecord, newGainRecord);
+  checkQuests();          // 해금 판정(80% 해금이 이미 반영된 뒤에)
+  renderTypePick();       // 시작 화면의 불씨 수·빛 목록을 최신으로
 
   // 상점(결과창)은 정산 패널에서 넘어갈 때 보여주지만, 내용은 미리 맞춰 둔다
   resultTitle.textContent = "빛이 스러졌습니다";
@@ -3345,7 +3454,7 @@ function showOverPanel(cov, gain, newCoverRecord, newGainRecord) {
   if (newCoverRecord) badge(ovBestCover.parentElement);
 
   const picked = Object.keys(run.cards).map((k) => `${CARDS[k].icon}${CARDS[k].evo ? "" : run.cards[k]}`).join(" ");
-  $("overRun").innerHTML = `처치한 그림자 <b>${run.kills}</b> · 빛 레벨 <b>${run.level}</b>` +
+  $("overRun").innerHTML = `처치한 그림자 <b>${run.kills}</b> · 빛 레벨 <b>${run.level}</b> · 🔥 불씨 <b>+${run.embers}</b>` +
     (picked ? `<br>고른 카드 ${picked}` : "");
 
   const next = currentMap + 1;
@@ -3428,8 +3537,9 @@ addEventListener("keydown", (e) => {
   if (e.code === "F2" && devUnlocked) { e.preventDefault(); devPanel.hidden = !devPanel.hidden; return; }
   if (paused) return;                                                // 정지 중엔 조작 차단
   if (run.choosing) {                                                // 카드 고르기: 1·2·3
-    const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
+    const m = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
     if (m) { e.preventDefault(); const b = cardRow.children[+m[1] - 1]; if (b) pickCard(b.dataset.k); }
+    else if (e.code === "KeyR" && !rerollBtn.hidden) { e.preventDefault(); rerollBtn.click(); }
     return;
   }
   if ((e.code === "KeyE" || e.code === "ShiftLeft" || e.code === "ShiftRight") && !e.repeat) {
@@ -3613,7 +3723,7 @@ function updateMotes(delta, p, coverage) {
    ========================================================= */
 const AREA_XP = 0.004;          // 새로 밝힌 면적 1 당 경험치
 const CARD_MAX = 5;
-const EVO_NEED = 3;             // 진화에 필요한 재료 카드 레벨
+const evoNeed = () => (bLv("shrine") ? 2 : 3);   // 진화에 필요한 재료 카드 레벨(신전이 있으면 2)
 const SHADOW_MAX = 45;
 const FLASH_CD = 9;             // 섬광 기본 대기시간(초)
 const LANTERN_CHARGE = 1.8;     // 등불에 불이 붙기까지 비춰야 하는 시간(초)
@@ -3673,6 +3783,7 @@ function resetRun() {
   Object.assign(run, {
     level: 1, xp: 0, cards: {}, queue: [], choosing: false, picks: [],
     kills: 0, time: 0, shield: 0, shieldT: 0, flashCd: 0, invuln: 0, extraCells: 0,
+    lanternsLit: 0, hits: 0, rerolls: 0, curSrc: "level", embers: 0,
   });
   shadowSpawnIn = 1.2;
   renderCardIcons();
@@ -3723,7 +3834,9 @@ function spawnShadow() {
   });
 }
 
-const burnDps = () => 2.4 * Math.sqrt(eff("brightness") / 2.2) * (1 + 0.3 * lvOf("burn")) * (lvOf("sun") ? 2 : 1);
+const forgeMul = () => 1 + 0.2 * bLv("forge");
+const burnDps = () => 2.4 * Math.sqrt(eff("brightness") / 2.2) * (1 + 0.3 * lvOf("burn")) * (lvOf("sun") ? 2 : 1)
+  * (lt().burn || 1) * forgeMul();
 
 function damageShadow(s, dmg, burst) {
   if (s.dying > 0) return;
@@ -3756,6 +3869,7 @@ function hitPlayer(s, nx, nz) {
     floatText("막음!", "#9fe3ff");
     return;
   }
+  run.hits++;
   const loss = 1.5 * (1 - 0.15 * lvOf("will"));
   bonusTime -= loss;
   hitstop = Math.max(hitstop, 0.09);
@@ -3824,7 +3938,7 @@ function dropShard(x, z, val) {
 
 function gainXp(v) {
   if (!(v > 0)) return;
-  run.xp += v;
+  run.xp += v * (1 + 0.15 * bLv("garden")) * (lt().xp || 1);
   while (run.xp >= xpNeed()) {
     run.xp -= xpNeed();
     run.level++;
@@ -3869,7 +3983,7 @@ function syncOrbs() {
 function updateOrbs(delta, litR) {
   if (!orbs.length) return;
   const r = Math.max(3.2, litR * 0.55);
-  const dps = 7 * (1 + currentMap * 0.5) * (1 + 0.3 * lvOf("burn"));
+  const dps = 7 * (1 + currentMap * 0.5) * (1 + 0.3 * lvOf("burn")) * forgeMul();
   orbs.forEach((o, i) => {
     const a = gameTime * 2.3 + (i / orbs.length) * Math.PI * 2;
     o.x = lightXZ.x + Math.cos(a) * r;
@@ -3888,7 +4002,7 @@ function updateOrbs(delta, litR) {
 function placeLanterns() {
   const cfg = MAPS[currentMap];
   const g = ensureRunGeos();
-  const n = 2 + Math.min(2, currentMap);
+  const n = 2 + Math.min(2, currentMap) + bLv("tower") + (lt().lanterns || 0);
   const base = Math.random() * Math.PI * 2;
   for (let i = 0; i < n; i++) {
     const a = base + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.8;
@@ -3915,6 +4029,8 @@ function updateLanterns(delta, litR) {
       ln.charge += delta / LANTERN_CHARGE;
       if (ln.charge >= 1) {
         ln.lit = true;
+        run.lanternsLit++;
+        records.lanternsLit++;
         run.queue.push("lantern");
         AudioSys.sfx.lantern();
         // 불이 붙은 등불 둘레의 땅이 한꺼번에 밝아진다
@@ -3932,13 +4048,14 @@ function updateLanterns(delta, litR) {
 }
 
 /* ---------- 섬광(액티브 스킬) ---------- */
-const flashCdMax = () => FLASH_CD * (1 - 0.15 * lvOf("flashcd")) * (lvOf("eclipse") ? 0.85 : 1);
+const flashCdMax = () => FLASH_CD * (1 - 0.15 * lvOf("flashcd")) * (lvOf("eclipse") ? 0.85 : 1) * (lt().flashCd || 1);
 
 function doFlash() {
   if (phase !== "holding" || run.choosing || paused || run.flashCd > 0) return;
   run.flashCd = flashCdMax();
+  records.flashes++;
   const R = Math.max(6, lightRadius()) * 1.4 * (1 + 0.2 * lvOf("flashsz"));
-  const dmg = 6 * (1 + currentMap * 0.6) * (1 + 0.3 * lvOf("burn"));
+  const dmg = 6 * (1 + currentMap * 0.6) * (1 + 0.3 * lvOf("burn")) * forgeMul();
   shadows.forEach((s) => {
     const dx = s.x - lightXZ.x, dz = s.z - lightXZ.z;
     const d = Math.hypot(dx, dz) || 1e-6;
@@ -4008,20 +4125,25 @@ function updateRun(delta, litR) {
 /* ---------- 레벨업 카드 ---------- */
 const cardPanel = $("cardPanel"), cardRow = $("cardRow"), cardTitle = $("cardTitle");
 
-function rollCards() {
+function rollCards(n = 3) {
   const all = Object.keys(CARDS);
-  const evos = all.filter((k) => CARDS[k].evo && !lvOf(k) && CARDS[k].evo.every((e) => lvOf(e) >= EVO_NEED));
-  const base = all.filter((k) => !CARDS[k].evo && lvOf(k) < (CARDS[k].max || CARD_MAX));
+  const evos = all.filter((k) => CARDS[k].evo && !lvOf(k) && CARDS[k].evo.every((e) => lvOf(e) >= evoNeed()));
+  const base = all.filter((k) => !CARDS[k].evo && meta.cards.includes(k) && lvOf(k) < (CARDS[k].max || CARD_MAX));
   for (let i = base.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [base[i], base[j]] = [base[j], base[i]];
   }
-  return [...evos.slice(0, 1), ...base].slice(0, 3);
+  return [...evos.slice(0, 1), ...base].slice(0, n);
 }
 
 function openCards() {
-  const src = run.queue.shift();
-  const picks = rollCards();
+  renderCards(run.queue.shift());
+}
+
+const CARD_TITLES = { lantern: "등불이 타올랐습니다", start: "등대의 축복 · 시작 카드" };
+function renderCards(src) {
+  run.curSrc = src;
+  const picks = rollCards(src === "lantern" && lt().lanternPick ? lt().lanternPick : 3);
   if (!picks.length) {                 // 모든 카드를 다 올렸으면 빛으로 바꿔 준다
     roundCurrency += 25 * (1 + currentMap);
     return;
@@ -4029,7 +4151,10 @@ function openCards() {
   run.choosing = true;
   keys.clear();
   releaseJoystick();
-  cardTitle.textContent = src === "lantern" ? "등불이 타올랐습니다" : `빛 레벨 ${run.level}`;
+  cardTitle.textContent = CARD_TITLES[src] || `빛 레벨 ${run.level}`;
+  rerollBtn.hidden = run.rerolls <= 0;
+  rerollBtn.textContent = `📚 다시 뽑기 (${run.rerolls})`;
+  $("cardSub").textContent = `하나를 고르세요 · ${picks.map((_, i) => i + 1).join(" · ")}`;
   cardRow.innerHTML = picks.map((k, i) => {
     const c = CARDS[k];
     const next = lvOf(k) + 1;
@@ -4038,7 +4163,7 @@ function openCards() {
       : (c.instant ? "즉시 효과" : `Lv ${next} / ${c.max || CARD_MAX}`);
     const ev = evoOf(k);
     const hint = ev && !lvOf(ev)
-      ? `<div class="cEvo">진화 재료: ${CARDS[ev].evo.map((e) => CARDS[e].name).join(" + ")} 각 Lv${EVO_NEED} → ${CARDS[ev].icon} ${CARDS[ev].name}</div>`
+      ? `<div class="cEvo">진화 재료: ${CARDS[ev].evo.map((e) => CARDS[e].name).join(" + ")} 각 Lv${evoNeed()} → ${CARDS[ev].icon} ${CARDS[ev].name}</div>`
       : "";
     return `<button class="cardBtn${c.evo ? " evo" : ""}" data-k="${k}"><kbd>${i + 1}</kbd>` +
       `<div class="cIcon">${c.icon}</div><div class="cName">${c.name}</div>` +
@@ -4059,9 +4184,18 @@ function pickCard(k) {
   run.choosing = false;
   cardPanel.hidden = true;
   AudioSys.sfx.upgrade();
+  if (c.evo) records.evolutions++;
   if (c.evo) { spawnRing(lightXZ.x, lightXZ.z, 12, 0xd6a4ff); toast(`${c.icon} 진화: ${c.name}`, c.desc(1)); }
   renderCardIcons();
 }
+
+const rerollBtn = $("rerollBtn");
+rerollBtn.addEventListener("click", () => {
+  if (!run.choosing || run.rerolls <= 0) return;
+  run.rerolls--;
+  run.choosing = false;
+  renderCards(run.curSrc);
+});
 
 cardRow.addEventListener("click", (e) => {
   const b = e.target.closest(".cardBtn");
@@ -4152,6 +4286,173 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   renderer.domElement.addEventListener(ev, (e) => { if (e.pointerId === joy.id) releaseJoystick(); })
 );
 flashBtn.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); doFlash(); });
+
+/* =========================================================
+   8.6 영구 성장 — 되찾은 마을 재건 · 퀘스트 · 빛의 종류
+   레퍼런스(구조만): 볼 x 핏(판 사이 마을 건설), 메가봉크·홀스 오브 토먼트(퀘스트 해금),
+   브로테이토·발라트로(캐릭터는 "더 센 것"이 아니라 "다르게 노는 것")
+   ========================================================= */
+/* 퀘스트 — 누적 기록으로 판정, 보상으로 카드·빛의 종류·불씨 */
+const QUESTS = [
+  { id: "k30",   name: "그림자 30마리 없애기",        val: () => records.kills,         goal: 30,  reward: { card: "orbit" } },
+  { id: "lv6",   name: "한 판에 빛 레벨 6",           val: () => records.bestLevel,     goal: 6,   reward: { card: "absorb" } },
+  { id: "lan5",  name: "등불 5개 밝히기",             val: () => records.lanternsLit,   goal: 5,   reward: { card: "luck" } },
+  { id: "fl20",  name: "섬광 20번 쓰기",              val: () => records.flashes,       goal: 20,  reward: { card: "shield" } },
+  { id: "bk25",  name: "한 판에 그림자 25마리",        val: () => records.bestKills,     goal: 25,  reward: { card: "will" } },
+  { id: "map2",  name: "엘프의 숲 열기",              val: () => mapsOpened(),          goal: 2,   reward: { type: "firefly" } },
+  { id: "r15",   name: "15판 하기",                   val: () => records.rounds,        goal: 15,  reward: { type: "candle" } },
+  { id: "fl60",  name: "섬광 60번 쓰기",              val: () => records.flashes,       goal: 60,  reward: { type: "comet" } },
+  { id: "lan20", name: "등불 20개 밝히기",            val: () => records.lanternsLit,   goal: 20,  reward: { type: "keeper" } },
+  { id: "evo1",  name: "진화 카드 얻기",              val: () => records.evolutions,    goal: 1,   reward: { embers: 15 } },
+  { id: "nohit", name: "그림자에 한 번도 안 닿고 판 끝내기", val: () => records.noHitRounds, goal: 1, reward: { embers: 10 } },
+  { id: "map3",  name: "오로라 설원 열기",            val: () => mapsOpened(),          goal: 3,   reward: { embers: 25 } },
+  { id: "bld6",  name: "마을 건물 레벨 합 6",          val: () => Object.values(meta.village).reduce((a, b) => a + b, 0), goal: 6, reward: { embers: 20 } },
+  { id: "k300",  name: "그림자 300마리 없애기",       val: () => records.kills,         goal: 300, reward: { embers: 30 } },
+  { id: "end",   name: "수정 협곡까지 밝혀 태양 되찾기", val: () => (mapState[MAPS.length - 1].cleared ? 1 : 0), goal: 1, reward: { embers: 50 } },
+];
+const mapsOpened = () => mapState.filter((s) => s.unlocked).length;
+
+function rewardText(r) {
+  if (r.card) return `카드 ${CARDS[r.card].icon} ${CARDS[r.card].name} 해금`;
+  if (r.type) return `빛 ${LIGHT_TYPES[r.type].icon} ${LIGHT_TYPES[r.type].name} 해금`;
+  return `불씨 +${r.embers}`;
+}
+
+/** 새로 끝난 퀘스트를 찾아 보상을 준다. 판이 끝날 때·건물을 지을 때 부른다 */
+function checkQuests() {
+  QUESTS.forEach((q) => {
+    if (meta.quests.includes(q.id) || q.val() < q.goal) return;
+    meta.quests.push(q.id);
+    const r = q.reward;
+    if (r.card && !meta.cards.includes(r.card)) meta.cards.push(r.card);
+    if (r.type && !meta.types.includes(r.type)) meta.types.push(r.type);
+    if (r.embers) meta.embers += r.embers;
+    toast(`📜 퀘스트 완료: ${q.name}`, rewardText(r));
+  });
+}
+
+/** 판이 끝날 때 얻는 불씨 */
+function embersForRound() {
+  return Math.floor(run.kills / 6) + run.lanternsLit * 2 + Math.floor(run.level / 3);
+}
+
+function loadMeta(m) {
+  Object.assign(meta, JSON.parse(JSON.stringify(META_DEFAULT)));
+  if (!m || typeof m !== "object") return;
+  if (Number.isFinite(m.embers)) meta.embers = m.embers;
+  if (m.village && typeof m.village === "object") {
+    Object.keys(BUILDINGS).forEach((k) => {
+      const v = m.village[k];
+      if (Number.isFinite(v)) meta.village[k] = Math.max(0, Math.min(BUILDINGS[k].max, v));
+    });
+  }
+  if (Array.isArray(m.quests)) meta.quests = m.quests.filter((q) => QUESTS.some((x) => x.id === q));
+  if (Array.isArray(m.types)) meta.types = [...new Set(["sun", ...m.types.filter((t) => LIGHT_TYPES[t])])];
+  if (Array.isArray(m.cards)) meta.cards = [...new Set([...META_DEFAULT.cards, ...m.cards.filter((c) => CARDS[c] && !CARDS[c].evo)])];
+  if (LIGHT_TYPES[m.lightType] && meta.types.includes(m.lightType)) meta.lightType = m.lightType;
+}
+
+/* ---------- 마을·퀘스트 패널 ---------- */
+const metaPanel = $("metaPanel"), metaBody = $("metaBody"), metaEmbers = $("metaEmbers");
+let metaTab = "village", metaReturn = null;
+
+function openMeta(tab, from) {
+  AudioSys.sfx.click();
+  metaTab = tab;
+  metaReturn = from;
+  from.hidden = true;
+  metaPanel.hidden = false;
+  renderMeta();
+}
+
+function closeMeta() {
+  AudioSys.sfx.click();
+  metaPanel.hidden = true;
+  if (metaReturn) metaReturn.hidden = false;
+  renderTypePick();
+}
+
+function renderMeta() {
+  metaEmbers.textContent = meta.embers;
+  metaPanel.querySelectorAll("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === metaTab));
+  if (metaTab === "village") {
+    metaBody.innerHTML = `<div class="metaHint">판이 끝나면 그림자·등불·레벨에 따라 <b>🔥 불씨</b>를 얻습니다. 지역이 열릴 때마다 새 설계도가 생겨요.</div>` +
+      Object.keys(BUILDINGS).map((k) => {
+        const b = BUILDINGS[k];
+        const lv = bLv(k);
+        const locked = mapsOpened() <= b.need;
+        const maxed = lv >= b.max;
+        const cost = maxed ? 0 : b.cost[lv];
+        const dots = "●".repeat(lv) + "○".repeat(b.max - lv);
+        const eff = lv ? b.desc(lv) : "아직 짓지 않음";
+        const next = maxed ? "" : `다음: ${b.desc(lv + 1)}`;
+        const btn = locked
+          ? `<button disabled>🔒 ${MAPS[b.need].name}</button>`
+          : (maxed ? `<button disabled>완성</button>`
+                   : `<button data-build="${k}" ${meta.embers < cost ? "disabled" : ""}>🔥${cost} ${lv ? "올리기" : "짓기"}</button>`);
+        return `<div class="metaRow${lv ? " built" : ""}"><span class="mIcon">${b.icon}</span>` +
+          `<span class="mMain"><b>${b.name}</b> <span class="mDots">${dots}</span><br>` +
+          `<span class="mEff">${eff}</span>${next ? `<br><span class="mNext">${next}</span>` : ""}</span>${btn}</div>`;
+      }).join("");
+  } else {
+    const done = meta.quests.length;
+    metaBody.innerHTML = `<div class="metaHint">완료 ${done} / ${QUESTS.length} · 보상은 자동으로 받습니다.</div>` +
+      QUESTS.map((q) => {
+        const ok = meta.quests.includes(q.id);
+        const v = Math.min(q.goal, q.val());
+        return `<div class="metaRow${ok ? " built" : ""}"><span class="mIcon">${ok ? "✔" : "📜"}</span>` +
+          `<span class="mMain"><b>${q.name}</b><br><span class="mEff">${rewardText(q.reward)}</span></span>` +
+          `<span class="mProg">${ok ? "완료" : `${Math.floor(v)} / ${q.goal}`}</span></div>`;
+      }).join("");
+  }
+}
+
+metaBody.addEventListener("click", (e) => {
+  const k = e.target.closest("[data-build]")?.dataset.build;
+  if (!k) return;
+  const b = BUILDINGS[k], lv = bLv(k);
+  if (lv >= b.max || meta.embers < b.cost[lv]) return;
+  meta.embers -= b.cost[lv];
+  meta.village[k] = lv + 1;
+  AudioSys.sfx.upgrade();
+  checkQuests();
+  saveGame();
+  renderMeta();
+});
+metaPanel.querySelectorAll("[data-tab]").forEach((b) =>
+  b.addEventListener("click", () => { AudioSys.sfx.click(); metaTab = b.dataset.tab; renderMeta(); }));
+$("metaClose").addEventListener("click", closeMeta);
+$("introVillageBtn").addEventListener("click", () => openMeta("village", introPanel));
+$("introQuestBtn").addEventListener("click", () => openMeta("quest", introPanel));
+$("shopVillageBtn").addEventListener("click", () => openMeta("village", resultPanel));
+$("shopQuestBtn").addEventListener("click", () => openMeta("quest", resultPanel));
+
+/* ---------- 빛의 종류 고르기(시작 화면) ---------- */
+const typePick = $("typePick");
+function renderTypePick() {
+  const ids = Object.keys(LIGHT_TYPES);
+  const t = lt();
+  const owned = ids.filter((k) => meta.types.includes(k));
+  $("typeName").textContent = `${t.icon} ${t.name}`;
+  $("typeDesc").textContent = t.desc;
+  const locked = ids.length - owned.length;
+  $("typeMore").textContent = locked ? `퀘스트로 ${locked}종 더 열 수 있음` : "모든 빛을 모았습니다";
+  $("typePrev").disabled = owned.length < 2;
+  $("typeNext").disabled = owned.length < 2;
+  $("embersBadge").textContent = meta.embers;
+}
+function cycleType(dir) {
+  const owned = Object.keys(LIGHT_TYPES).filter((k) => meta.types.includes(k));
+  if (owned.length < 2) return;
+  const i = owned.indexOf(meta.lightType);
+  meta.lightType = owned[(i + dir + owned.length) % owned.length];
+  AudioSys.sfx.click();
+  renderTypePick();
+  saveGame();
+  applyVisuals(power, coverageOf(currentMap));
+}
+$("typePrev").addEventListener("click", () => cycleType(-1));
+$("typeNext").addEventListener("click", () => cycleType(1));
 
 /* =========================================================
    9. 메인 루프
@@ -4313,6 +4614,7 @@ buildBuffLegend();
 syncModal();                    // 부팅 시 초기 모달 상태 반영(관찰자는 변화만 잡는다)
 buildShopRows();
 renderMapPicker();
+renderTypePick();
 updateHUD();
 if (hadSave) toast("이어서 진행합니다", "저장된 진행을 불러왔습니다");
 // 주기적 자동 저장 (창을 그냥 닫아도 최근 상태가 남게)
@@ -4323,7 +4625,7 @@ window.__lostSun = {
   get lanterns() { return lanterns.map((l) => ({ x: l.x, z: l.z, lit: l.lit })); },
   get records() { return records; }, get coverage() { return coverageOf(currentMap); },
   get timeLeft() { return phase === "holding" ? eff("duration") + bonusTime - phaseTime : null; },
-  light: lightXZ, keys, pickCard, doFlash, gainXp,
+  light: lightXZ, keys, pickCard, doFlash, gainXp, meta, checkQuests,
 };
 addEventListener("beforeunload", saveGame);
 animate();
